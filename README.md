@@ -1,1 +1,137 @@
-# battle-home
+# Battle Home
+
+**Laser tag em realidade aumentada direto no navegador do celular.** Sem colete, sem sensor, sem app de loja: a câmera vira a mira, o celular vira o blaster e a sua casa vira a arena.
+
+![Telas do Battle Home: início, sala, escaneamento, partida e modo solo](docs/screenshots.jpg)
+
+> Protótipo jogável (v0.1). Feito como PWA: abre por um link e pode ser instalado na tela inicial do Android e do iPhone.
+
+---
+
+## O jogo
+
+Battle Home é um jogo de tiro em AR para ser jogado **em grupo, no mesmo espaço físico**. Cada jogador aponta o celular para os adversários de verdade e aperta o gatilho. Uma IA no próprio aparelho detecta a pessoa na mira, reconhece **qual jogador** ela é pela roupa e o servidor registra o acerto na hora.
+
+Também dá para jogar sozinho: drones hostis surgem ao seu redor, em 360°, e você precisa girar o corpo para encontrá-los antes que eles carreguem o ataque.
+
+### Modos
+
+| Modo | Jogadores | Como se vence |
+|---|---|---|
+| **Solo: drones** | 1 | Sobreviver ao máximo de ondas. A cada 5 ondas aparece um chefe |
+| **Todos contra todos** | 2 a 4 | Primeiro a 10 eliminações, ou quem tiver mais ao fim de 5 minutos |
+| **Equipes (Alfa × Bravo)** | 2 a 6 (até 3v3) | Primeiro time a 15 eliminações, sem fogo amigo |
+
+### Como jogar com amigos
+
+1. Todos abrem o mesmo link no celular.
+2. Um jogador toca em **Criar sala** e recebe um **código de 4 letras**.
+3. Os outros digitam o código em **Entrar**.
+4. **Escaneamento:** cada jogador é escaneado (aponte a câmera para a pessoa com ombros e cintura visíveis). É assim que o jogo aprende a diferenciar quem é quem.
+5. O anfitrião toca em **Iniciar**. Mire e atire.
+
+Ao levar dano, a tela avisa quem acertou você. Ao ser eliminado, você volta em 5 segundos com 2 segundos de proteção.
+
+### Arsenal
+
+As moedas são ganhas jogando: por partida, por eliminação, por vitória e por onda sobrevivida no solo.
+
+| Arma | Categoria | Dano | Cadência | Pente | Preço |
+|---|---|---|---|---|---|
+| Faísca P9 | Pistola | 25 | 200/min | 12 | grátis |
+| Enxame S30 | Submetralhadora (automática) | 12 | 600/min | 30 | ◆ 400 |
+| Trovão X2 | Escopeta (mira larga, perde dano à distância) | 60 | 70/min | 6 | ◆ 700 |
+| Lança R7 | Fuzil (mira precisa) | 34 | 273/min | 20 | ◆ 900 |
+
+### Inimigos do modo solo
+
+| Drone | Comportamento |
+|---|---|
+| **Batedor** | Rápido e frágil, chega perto depressa |
+| **Atirador** | Fica a distância e ataca com frequência |
+| **Blindado** | Lento e resistente, ataque pesado |
+| **Colosso** (chefe) | Aparece a cada 5 ondas, com escolta |
+
+Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se fecha). As setas na borda da tela mostram onde estão os que você não está vendo.
+
+---
+
+## Segurança
+
+- **Somente maiores de 18 anos.** O aviso é obrigatório na primeira abertura.
+- **Epilepsia fotossensível:** existe a opção **Reduzir flashes**, que troca os clarões por uma borda suave. A vibração também pode ser desligada.
+- Jogue apenas em **local privado e livre de obstáculos**. Nunca em vias públicas.
+- **Nunca aponte o celular para quem não está jogando.** Um celular apontado pode ser confundido com uma arma.
+- **Privacidade:** a imagem da câmera é processada só no aparelho. Ao servidor vai apenas um resumo numérico das cores da roupa, nunca fotos ou vídeo.
+
+---
+
+## Como funciona (técnico)
+
+| Parte | Implementação |
+|---|---|
+| App | PWA com Vite, JavaScript puro, Canvas 2D, WebAudio (sons sintetizados, sem arquivos) |
+| Detecção de pessoas | [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) (modelo *lite*), até 4 pessoas, GPU com fallback para CPU |
+| Quem foi atingido | No escaneamento, o tronco de cada jogador vira um histograma de cor HSV de 28 faixas. No disparo, o celular envia o histograma do que está sob a mira. **O servidor** compara com as assinaturas e decide o alvo (coeficiente de Bhattacharyya, com nota mínima e margem sobre o segundo colocado) |
+| Multijogador | Servidor Node.js + WebSocket (`ws`), autoritativo, com reconexão automática na mesma sala |
+| Anti-trapaça (básico) | O servidor controla cadência, munição, recarga, vida, proteção de respawn e a escolha do alvo, e limita mensagens por segundo |
+| Modo solo | Giroscópio 3DOF (`DeviceOrientation`) projetando os drones na imagem da câmera. No computador, arraste o mouse para olhar |
+| Offline | Service worker guarda o app, a IA e o modelo depois do primeiro acesso |
+
+### Estrutura
+
+```
+shared/rules.js       armas, modos e assinatura de cor (usado no cliente e no servidor)
+server/game.js        salas e partidas: a autoridade do jogo, sem I/O e com testes
+server/server.js      HTTP estático + WebSocket
+client/src/vision.js  IA de pose e extração da assinatura
+client/src/match.js   tela de partida multijogador
+client/src/solo.js    modo solo e drones
+client/src/main.js    interface e fluxo das telas
+test/                 testes das regras do servidor
+```
+
+---
+
+## Rodar localmente
+
+Requer Node.js 20 ou superior.
+
+```bash
+npm install     # também baixa o modelo de IA (~6 MB)
+npm run dev     # servidor de jogo :8080 + app com HTTPS :5173
+npm test        # testes das regras
+```
+
+Para testar no celular, use a mesma rede Wi-Fi e abra `https://IP-DO-COMPUTADOR:5173`. Aceite o aviso de certificado, que é autoassinado: câmera e giroscópio só funcionam com HTTPS.
+
+## Colocar no ar
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wagnernascimenttoo/battle-home)
+
+O `render.yaml` cria um serviço web gratuito via Docker, com HTTPS e WebSocket. No plano gratuito o serviço dorme após 15 minutos parado, e o primeiro acesso depois disso demora cerca de 1 minuto.
+
+Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm run build && npm start` (porta em `PORT`, padrão 8080) atrás de um proxy HTTPS.
+
+---
+
+## Limitações conhecidas
+
+- **Roupas parecidas confundem a identificação.** O jogo avisa no escaneamento quando duas roupas passam de 80% de semelhança. A solução prática são camisetas ou coletes de cores bem diferentes.
+- Uma luz muito diferente entre o escaneamento e a partida reduz a precisão.
+- O cliente ainda pode forjar um histograma: o anti-trapaça é para jogar com amigos, não para torneios.
+- O modo solo usa só rotação (3DOF): os drones giram com você, mas não ficam ancorados no chão (o Safari do iPhone não tem WebXR).
+- As moedas ficam salvas no aparelho. Para loja ou compras de verdade, precisam ir para o servidor, com contas.
+- O desempenho da IA em celulares reais ainda não foi medido.
+
+## Próximos passos
+
+- [ ] Medir FPS da IA e latência em aparelhos reais (Android e iPhone)
+- [ ] Identificação mais robusta: segmentação + embedding de aparência, com calibração de luz
+- [ ] Contas e moedas no servidor
+- [ ] Granadas, power-ups e acessórios de armas
+- [ ] Empacotar para as lojas com Capacitor
+
+## Licença
+
+[MIT](LICENSE)

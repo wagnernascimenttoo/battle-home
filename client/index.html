@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>Battle Home</title>
+</head>
+<body>
+  <div id="app">
+    <!-- Aviso de segurança (obrigatório na primeira vez) -->
+    <section class="screen" data-screen="safety">
+      <div class="panel">
+        <h1 class="logo">BATTLE<span>HOME</span></h1>
+        <h2>Antes de jogar</h2>
+        <ul class="warn">
+          <li><b>Somente maiores de 18 anos.</b></li>
+          <li><b>Epilepsia fotossensível:</b> o jogo tem efeitos de luz. Você pode reduzir os flashes nos ajustes.</li>
+          <li>Jogue só em <b>local privado e livre de obstáculos</b> (casa, quintal). Nunca em vias públicas.</li>
+          <li><b>Nunca aponte o celular para quem não está jogando.</b> Um celular apontado pode ser confundido com uma arma por terceiros.</li>
+          <li>Olhe ao redor ao se mover. Não corra com o celular na mão perto de escadas, móveis ou piscinas.</li>
+          <li>A câmera é processada <b>apenas no seu aparelho</b>. Nenhuma imagem é enviada ao servidor, só um resumo de cores da roupa.</li>
+        </ul>
+        <label class="check"><input type="checkbox" id="safety-age" /> Tenho 18 anos ou mais e li os avisos</label>
+        <label class="check"><input type="checkbox" id="safety-flash" /> Reduzir flashes de luz</label>
+        <button class="btn primary" id="safety-ok" disabled>Aceitar e continuar</button>
+      </div>
+    </section>
+
+    <!-- Início -->
+    <section class="screen" data-screen="home">
+      <div class="panel">
+        <h1 class="logo">BATTLE<span>HOME</span></h1>
+        <p class="sub">Laser tag em realidade aumentada. Seu celular é o blaster.</p>
+        <div class="coins">◆ <span id="home-coins">0</span></div>
+        <input id="name" class="field" maxlength="16" placeholder="Seu nome" autocomplete="nickname" />
+        <button class="btn primary" id="go-solo">Solo: drones</button>
+        <div class="row">
+          <button class="btn" id="go-create-ffa">Criar sala: todos contra todos</button>
+          <button class="btn" id="go-create-teams">Criar sala: equipes 3v3</button>
+        </div>
+        <div class="row join">
+          <input id="code" class="field code" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" />
+          <button class="btn" id="go-join">Entrar</button>
+        </div>
+        <div class="row">
+          <button class="btn ghost" id="go-armory">Arsenal</button>
+          <button class="btn ghost" id="go-settings">Ajustes</button>
+        </div>
+        <p class="error" id="home-error"></p>
+      </div>
+    </section>
+
+    <!-- Sala -->
+    <section class="screen" data-screen="lobby">
+      <div class="panel">
+        <p class="sub">Código da sala</p>
+        <div class="roomcode" id="lobby-code">----</div>
+        <div class="row" id="lobby-modes">
+          <button class="btn small" data-mode="ffa">Todos contra todos</button>
+          <button class="btn small" data-mode="teams">Equipes</button>
+        </div>
+        <p class="hint">Todos precisam ser <b>escaneados</b>: aponte a câmera para a pessoa (tronco inteiro visível). O jogo reconhece cada jogador pela cor da roupa, então <b>roupas bem diferentes</b> funcionam muito melhor. Em times, coletes ou camisetas coloridas resolvem.</p>
+        <ul class="players" id="lobby-players"></ul>
+        <label class="sub">Sua arma</label>
+        <select id="lobby-weapon" class="field"></select>
+        <button class="btn primary" id="lobby-start">Iniciar partida</button>
+        <button class="btn ghost" id="lobby-leave">Sair da sala</button>
+        <p class="error" id="lobby-error"></p>
+      </div>
+    </section>
+
+    <!-- Câmera (escaneamento e jogo) -->
+    <section class="screen cam" data-screen="cam">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div id="flash" class="flash"></div>
+
+      <div class="hud top">
+        <button class="btn icon" id="cam-exit" aria-label="Sair">✕</button>
+        <div class="hpbar"><div id="hud-hp"></div></div>
+        <span id="hud-info" class="info"></span>
+      </div>
+      <div id="hud-feed" class="feed"></div>
+      <div id="hud-banner" class="banner"></div>
+
+      <div class="hud bottom" id="hud-game">
+        <div class="ammo"><span id="hud-weapon"></span><b id="hud-ammo"></b></div>
+        <button class="btn reload" id="btn-reload">↻</button>
+        <button class="fire" id="btn-fire" aria-label="Atirar"></button>
+      </div>
+
+      <div class="hud bottom scan" id="hud-scan">
+        <p id="scan-text"></p>
+        <div class="progress"><div id="scan-progress"></div></div>
+        <div class="row">
+          <button class="btn" id="scan-flip">Trocar câmera</button>
+          <button class="btn primary" id="scan-go">Escanear</button>
+        </div>
+      </div>
+
+      <div class="dead" id="hud-dead">
+        <h2 id="dead-text">Eliminado</h2>
+        <p id="dead-count"></p>
+      </div>
+      <div class="loading" id="cam-loading">Carregando…</div>
+    </section>
+
+    <!-- Resultado -->
+    <section class="screen" data-screen="results">
+      <div class="panel">
+        <h2 id="res-title">Fim de jogo</h2>
+        <div id="res-body"></div>
+        <div class="coins">+◆ <span id="res-coins">0</span></div>
+        <button class="btn primary" id="res-again">Jogar de novo</button>
+        <button class="btn ghost" id="res-home">Início</button>
+      </div>
+    </section>
+
+    <!-- Arsenal -->
+    <section class="screen" data-screen="armory">
+      <div class="panel">
+        <h2>Arsenal</h2>
+        <div class="coins">◆ <span id="armory-coins">0</span></div>
+        <ul class="weapons" id="armory-list"></ul>
+        <button class="btn ghost" data-back>Voltar</button>
+      </div>
+    </section>
+
+    <!-- Ajustes -->
+    <section class="screen" data-screen="settings">
+      <div class="panel">
+        <h2>Ajustes</h2>
+        <label class="check"><input type="checkbox" data-setting="reduceFlashes" /> Reduzir flashes de luz</label>
+        <label class="check"><input type="checkbox" data-setting="haptics" /> Vibração</label>
+        <label class="check"><input type="checkbox" data-setting="sound" /> Som</label>
+        <label class="check"><input type="checkbox" data-setting="showSkeleton" /> Mostrar esqueleto detectado (diagnóstico)</label>
+        <label class="sub">Campo de visão da câmera (solo): <span id="fov-val"></span>°</label>
+        <input type="range" min="40" max="90" data-setting="fov" />
+        <button class="btn ghost" data-back>Voltar</button>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

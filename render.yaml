@@ -1,0 +1,9 @@
+# Blueprint do Render: um serviço web (HTTPS + WebSocket) no plano gratuito.
+# Observação: no plano gratuito o serviço "dorme" após 15 min sem uso; o primeiro acesso leva ~1 min.
+services:
+  - type: web
+    name: battle-home
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
