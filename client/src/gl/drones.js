@@ -44,9 +44,9 @@ function materials() {
   const grain = noiseTexture({ base: 190, spread: 70, seed: 33 });
   shared = {
     carbon: new THREE.MeshStandardMaterial({ color: 0x1b1d21, metalness: 0.35, roughness: 0.55, roughnessMap: grain }),
-    shell: new THREE.MeshPhysicalMaterial({ color: 0x5c626b, metalness: 0.25, roughness: 0.42, roughnessMap: grain, clearcoat: 0.5, clearcoatRoughness: 0.35 }),
+    shell: new THREE.MeshStandardMaterial({ color: 0x5c626b, metalness: 0.35, roughness: 0.36, roughnessMap: grain }),
     metal: new THREE.MeshStandardMaterial({ color: 0x8d9298, metalness: 1, roughness: 0.35, roughnessMap: grain }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x05070a, metalness: 0, roughness: 0.05, clearcoat: 1 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x05070a, metalness: 0.4, roughness: 0.04 }),
     blade: new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.6 }),
     blur: new THREE.MeshBasicMaterial({ color: 0x20242b, transparent: true, opacity: 0.20, depthWrite: false, side: THREE.DoubleSide }),
     navR: new THREE.MeshBasicMaterial({ color: 0xff2b2b }),
@@ -144,6 +144,8 @@ function template(type, color) {
   return root;
 }
 
+const BLADES_NEAR = 6; // além disso, só o disco borrado da hélice aparece
+
 export class DroneModel {
   constructor(type, def) {
     this.def = def;
@@ -180,7 +182,8 @@ export class DroneModel {
     );
     // olho acompanha a altura do jogador
     this.eye.rotation.x = Math.atan2(pos.y, Math.hypot(pos.x, pos.z)) - 0.10;
-    this.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? 1 : -1) * dt * 55; });
+    const near = pos.lengthSq() < BLADES_NEAR * BLADES_NEAR;
+    this.rotors.forEach((r, i) => { r.children[0].visible = near; r.rotation.y += (i % 2 ? 1 : -1) * dt * 55; });
     this.iris.material.color.copy(this.base).lerp(this.hot, charge ? 0.35 + 0.65 * charge : 0).multiplyScalar(1 + charge * 1.5);
     this.iris.scale.setScalar(1 + charge * 0.9);
   }
@@ -198,6 +201,11 @@ export class DroneModel {
   }
 
   dispose() { this.iris.material.dispose(); this.root.removeFromParent(); }
+}
+
+// Um de cada, para preparar a GPU antes do jogo. Não descartar: seguram os programas prontos.
+export function warmDrones(defs) {
+  return [...Object.entries(defs).map(([type, def]) => new DroneModel(type, def).root), new Beam(new THREE.Vector3(0, 0, -3), 0xffffff).mesh];
 }
 
 // Feixe do disparo do drone até o jogador.

@@ -1,0 +1,50 @@
+// HUD fixo do jogo: vida, munição e os botões de atirar e recarregar.
+import { quality, setText } from './quality.js';
+import { profile } from './profile.js';
+
+const $ = (id) => document.getElementById(id);
+const el = { hp: $('hud-hp'), bar: $('hud-hpbar'), ammo: $('hud-ammo'), mag: $('hud-mag'), fire: $('btn-fire'), reload: $('btn-reload'), perf: $('hud-perf'), left: $('fire-left') };
+const ARC = 2 * Math.PI * 46; // perímetro do anel do botão de atirar (viewBox 100)
+
+const shown = {};
+const changed = (k, v) => shown[k] !== v && ((shown[k] = v), true);
+
+export function setHp(hp) {
+  const v = Math.max(0, Math.min(100, Math.round(hp)));
+  if (!changed('hp', v)) return;
+  el.hp.style.transform = `scaleX(${v / 100})`;
+  el.bar.classList.toggle('low', v <= 30);
+}
+
+// reloadMs > 0 enquanto recarrega: o anel do botão leva exatamente esse tempo para fechar.
+export function setAmmo(ammo, magazine, reloadMs) {
+  if (changed('ammo', ammo) | changed('mag', magazine)) {
+    setText(el.ammo, String(ammo));
+    setText(el.mag, `/${magazine}`);
+    el.left.style.strokeDasharray = `${(ARC * ammo) / magazine} ${ARC}`;
+    const low = ammo <= Math.max(1, Math.floor(magazine * 0.25));
+    for (const b of [el.fire, el.reload]) b.classList.toggle('low', low);
+    el.fire.classList.toggle('empty', ammo <= 0);
+  }
+  if (changed('reload', reloadMs)) {
+    el.reload.style.setProperty('--reload', `${reloadMs}ms`);
+    for (const b of [el.fire, el.reload]) b.classList.toggle('busy', reloadMs > 0);
+  }
+}
+
+let perfAt = 0;
+export function setPerf(detail) {
+  const t = performance.now();
+  if (t < perfAt) return;
+  perfAt = t + 500;
+  const on = !!profile.settings.showPerf;
+  if (changed('perf', on)) el.perf.hidden = !on;
+  if (on) setText(el.perf, `${quality.fps} fps · qualidade ${5 - quality.level}/5 · ${detail()}`);
+}
+
+// Resposta imediata ao toque, sem esperar o jogo: anima só transform e opacity.
+export function kick() {
+  el.fire.classList.remove('kick');
+  void el.fire.offsetWidth;
+  el.fire.classList.add('kick');
+}

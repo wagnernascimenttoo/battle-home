@@ -13,7 +13,7 @@ const modelDst = path.join(pub, 'models/pose_landmarker_lite.task');
 
 if (fs.existsSync(wasmSrc)) {
   fs.mkdirSync(wasmDst, { recursive: true });
-  for (const f of fs.readdirSync(wasmSrc).filter((n) => n.startsWith('vision_wasm_internal'))) fs.copyFileSync(path.join(wasmSrc, f), path.join(wasmDst, f));
+  for (const f of fs.readdirSync(wasmSrc).filter((n) => n.startsWith('vision_wasm_module_internal'))) fs.copyFileSync(path.join(wasmSrc, f), path.join(wasmDst, f));
   console.log('[assets] wasm do MediaPipe copiado');
 } else {
   console.warn('[assets] @mediapipe/tasks-vision não instalado; pulei o wasm');

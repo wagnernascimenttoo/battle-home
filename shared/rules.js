@@ -7,7 +7,7 @@ export const WEAPONS = {
   pistol: {
     id: 'pistol', name: 'Faísca P9', category: 'Pistola',
     damage: 25, fireIntervalMs: 300, magazine: 12, reloadMs: 1200,
-    aimRadius: 0.06, // fração da largura da tela tolerada em torno da mira
+    aimRadius: 0.06, // fração do lado menor da tela tolerada em torno da mira
     price: 0,
   },
   deagle: {
