@@ -5,7 +5,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWeapon } from './viewmodel.js';
 import { applySkin } from './skins.js';
 
-const FRAME = { deagle: { center: [0, -0.048, -0.122], size: 0.31 }, m4: { center: [0, -0.045, -0.172], size: 0.76 } };
+const FRAME = {
+  deagle: { center: [0, -0.048, -0.122], size: 0.31 },
+  m4: { center: [0, -0.045, -0.172], size: 0.76 },
+  pistol: { center: [0, -0.052, -0.085], size: 0.31 },
+  smg: { center: [0, -0.050, -0.111], size: 0.60 },
+  rifle: { center: [0, -0.012, -0.155], size: 0.76 },
+  shotgun: { center: [0, -0.025, -0.112], size: 0.66 },
+};
 const SIDE = Math.PI / 2 - 0.15; // de lado, cano para a esquerda
 
 export class WeaponPreview {

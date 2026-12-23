@@ -94,6 +94,22 @@ const LOOKS = {
     metal: 0.45, rough: 0.52, grip: RUBBER, mag: { base: '#2b2d31', rough: 0.5, metal: 0.6 }, trim: '#4a4d52',
     paint(g, w, h, r) { gradient(g, w, h, ['#2c2e32', '#222427', '#1b1c1f']); scratches(g, w, h, r, 700, 'rgba(255,255,255,0.035)', 90); scratches(g, w, h, r, 40, 'rgba(190,196,205,0.20)', 26); },
   },
+  pistol: {
+    metal: 0.35, rough: 0.46, grip: RUBBER, mag: { base: '#20262c', rough: 0.45, metal: 0.5 }, trim: '#8b949c',
+    paint(g, w, h, r) { gradient(g, w, h, ['#4a5560', '#2c343c']); scratches(g, w, h, r, 300, 'rgba(255,255,255,0.05)', 80); },
+  },
+  smg: {
+    metal: 0.35, rough: 0.46, grip: RUBBER, mag: { base: '#26231f', rough: 0.45, metal: 0.5 }, trim: '#8d8578',
+    paint(g, w, h, r) { gradient(g, w, h, ['#5a5348', '#38332c']); scratches(g, w, h, r, 300, 'rgba(255,255,255,0.05)', 80); },
+  },
+  rifle: {
+    metal: 0.35, rough: 0.46, grip: RUBBER, mag: { base: '#1f2633', rough: 0.45, metal: 0.5 }, trim: '#8a97ac',
+    paint(g, w, h, r) { gradient(g, w, h, ['#46536a', '#2a3344']); scratches(g, w, h, r, 300, 'rgba(255,255,255,0.05)', 80); },
+  },
+  shotgun: {
+    metal: 0.35, rough: 0.46, grip: RUBBER, mag: { base: '#261f24', rough: 0.45, metal: 0.5 }, trim: '#94868e',
+    paint(g, w, h, r) { gradient(g, w, h, ['#574a52', '#352b32']); scratches(g, w, h, r, 300, 'rgba(255,255,255,0.05)', 80); },
+  },
   selva: {
     metal: 0.1, rough: 0.72, grip: { base: '#23281b', rough: 0.85 }, mag: { base: '#4a5a2a', rough: 0.7 }, trim: '#3a3f33',
     paint(g, w, h, r) {

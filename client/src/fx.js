@@ -25,6 +25,7 @@ const SAMPLES = {
 
 async function loadSample(s) {
   const res = await fetch(s.url);
+  if (!res.ok) throw new Error(`som ${res.status}`);
   const buffer = await audio().decodeAudioData(await res.arrayBuffer());
   const d = buffer.getChannelData(0);
   let peak = 0, onset = 0;
@@ -43,7 +44,7 @@ function output(a) {
 function sample(name, fallback, jitter = 0) {
   if (!profile.settings.sound) return;
   const s = SAMPLES[name];
-  if (!s.buffer) { tone(fallback); return; }
+  if (!s.buffer) { load(s); tone(fallback); return; } // falhou antes? tenta de novo enquanto joga
   const a = audio();
   const src = a.createBufferSource(), g = a.createGain();
   src.buffer = s.buffer;
@@ -53,10 +54,12 @@ function sample(name, fallback, jitter = 0) {
   src.start(0, s.offset);
 }
 
+const load = (s) => { s.loading ??= loadSample(s).catch(() => { s.loading = null; }); };
+
 export function unlockAudio() {
   try {
     audio();
-    for (const s of Object.values(SAMPLES)) s.loading ??= loadSample(s).catch(() => { s.loading = null; });
+    Object.values(SAMPLES).forEach(load);
   } catch { /* sem áudio */ }
 }
 

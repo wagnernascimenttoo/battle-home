@@ -8,6 +8,7 @@ import { applySkin } from './skins.js';
 const BUILDERS = {
   deagle: async () => (await import('./deagle.js')).buildDeagle(),
   m4: async () => (await import('./m4.js')).buildM4(),
+  ...Object.fromEntries(['pistol', 'smg', 'rifle', 'shotgun'].map((id) => [id, async () => (await import('./blasters.js')).BLASTERS[id]()])),
 };
 
 export async function buildWeapon(id, skin) {
@@ -57,6 +58,8 @@ export class ViewModel {
     this.casings = [];
 
     const flashTex = glowTexture([[0, 'rgba(255,255,240,1)'], [0.2, 'rgba(255,214,120,0.95)'], [0.5, 'rgba(255,130,30,0.45)'], [1, 'rgba(255,80,0,0)']]);
+    this.fireTex = flashTex;
+    this.plasmaTex = glowTexture([[0, 'rgba(255,255,255,1)'], [0.3, 'rgba(255,255,255,0.75)'], [1, 'rgba(255,255,255,0)']]);
     this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));
     this.flash.visible = false;
     this.flashLight = new THREE.PointLight(0xffb45a, 0, 1.5);
@@ -95,6 +98,9 @@ export class ViewModel {
     this.hinge.position.fromArray(rig.pivot);
     this.hinge.add(parts.gun);
     parts.muzzle.add(this.flash);
+    this.flash.material.map = rig.tint ? this.plasmaTex : this.fireTex;
+    this.flash.material.color.set(rig.tint ?? 0xffffff);
+    this.flashLight.color.set(rig.tint ?? 0xffb45a);
     this.reset();
   }
 
@@ -144,6 +150,7 @@ export class ViewModel {
   }
 
   eject() {
+    if (!this.parts.casing) return; // armas de energia não soltam cápsula
     const mesh = this.parts.casing.clone();
     mesh.scale.setScalar(this.rig.casing);
     mesh.position.fromArray(this.rig.eject).applyMatrix4(this.parts.gun.matrixWorld);
