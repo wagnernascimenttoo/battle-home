@@ -228,3 +228,21 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
   .nade { width: 60px; height: 60px; right: calc(var(--r) + 36px); bottom: calc(var(--b) + 146px); }
   .nade-cancel { right: calc(var(--r) + 150px); bottom: calc(var(--b) + 190px); }
 }
+
+/* ---------- marcação do chão ---------- */
+.mapping #hud-game, .mapping .status, .mapping .banner { display: none; }
+.floor-panel { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px var(--r) var(--b) var(--l); background: rgba(11,15,26,0.93); border-top: 1px solid var(--line); }
+.floor-panel[hidden] { display: none; }
+.floor-panel p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; min-height: 2.6em; text-wrap: balance; }
+.floor-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--dim); font-size: 15px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+.seg button { padding: 10px 12px; border: 0; background: var(--panel); color: var(--dim); font: 700 13px system-ui, sans-serif; }
+.seg button.on { background: rgba(25,227,177,0.16); color: var(--acc); }
+.hold { min-height: 60px; font-size: 17px; touch-action: none; border-color: var(--acc); color: var(--acc); }
+.hold.on { background: var(--acc); color: #04120d; }
+.link { border: 0; background: none; color: var(--dim); font: 600 14px system-ui, sans-serif; text-decoration: underline; padding: 6px; min-height: 32px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .floor-panel { left: auto; top: 0; width: 36%; min-width: 270px; justify-content: center; gap: 9px; padding: var(--t) var(--r) var(--b) 18px; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+  .floor-panel p { font-size: 15px; }
+  .hold { min-height: 52px; font-size: 15px; }
+}

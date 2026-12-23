@@ -4,14 +4,14 @@ export const DRONES = {
   batedor: { name: 'Batedor', hp: 30, speed: 0.9, size: 0.7, color: '#19e3b1', attack: 6, chargeMs: 900, coins: 5, pts: 100 },
   blindado: { name: 'Blindado', hp: 110, speed: 0.35, size: 1.0, color: '#f5a524', attack: 12, chargeMs: 1400, coins: 12, pts: 250 },
   atirador: { name: 'Atirador', hp: 50, speed: 0.55, size: 0.8, color: '#8b7bff', attack: 9, chargeMs: 1100, coins: 8, pts: 160, keepDist: 4 },
-  colosso: { name: 'Colosso', hp: 900, speed: 0.25, size: 2.2, color: '#ff3d7f', attack: 18, chargeMs: 1600, coins: 120, pts: 2000, boss: true },
+  colosso: { name: 'Colosso', hp: 900, speed: 0.25, size: 1.5, color: '#ff3d7f', attack: 18, chargeMs: 1600, coins: 120, pts: 2000, boss: true },
 };
 
 export const ZOMBIES = {
   errante: { name: 'Errante', model: 'mulher', scale: 1, hp: 90, speed: 0.75, attack: 10, coins: 6, pts: 100 },
-  executivo: { name: 'Executivo', model: 'terno', scale: 1.04, tint: '#b9b6ae', hp: 150, speed: 0.6, animSpeed: 0.85, attack: 14, coins: 9, pts: 180 },
-  corredor: { name: 'Corredor', model: 'magro', scale: 1, hp: 65, speed: 2.1, run: true, attack: 9, coins: 9, pts: 200 },
-  colosso: { name: 'Brutamontes', model: 'terno', scale: 1.5, hp: 1400, speed: 0.5, animSpeed: 0.7, attack: 25, coins: 140, pts: 2500, boss: true, tint: '#9fb58a' },
+  executivo: { name: 'Executivo', model: 'terno', scale: 1.04, tint: '#b9b6ae', hp: 150, speed: 0.6, attack: 14, coins: 9, pts: 180 },
+  corredor: { name: 'Corredor', model: 'magro', scale: 1, hp: 65, speed: 1.7, run: true, attack: 9, coins: 9, pts: 200 },
+  colosso: { name: 'Brutamontes', model: 'terno', scale: 1.3, hp: 1400, speed: 0.5, attack: 25, coins: 140, pts: 2500, boss: true, tint: '#9fb58a' },
 };
 
 export const HP_PER_WAVE = 0.08;

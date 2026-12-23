@@ -178,6 +178,14 @@ export const sfx = {
   toss: () => tone({ freq: 700, dur: 0.22, noise: true, vol: 0.3 }),
   clink: () => { tone({ freq: 2100, to: 1500, dur: 0.07, type: 'triangle', vol: 0.12 }); setTimeout(() => tone({ freq: 1700, to: 1200, dur: 0.06, type: 'triangle', vol: 0.07 }), 170); },
   explosion,
+  // drones: chegada, trava da mira, disparo e queda
+  rotor: (size = 1) => { tone({ freq: 95 / size, to: 150 / size, dur: 1.3, type: 'sawtooth', vol: 0.05 }); tone({ freq: 900, dur: 1.2, noise: true, vol: 0.05 }); },
+  lock: () => { tone({ freq: 1250, dur: 0.05, type: 'square', vol: 0.05 }); setTimeout(() => tone({ freq: 1650, dur: 0.07, type: 'square', vol: 0.05 }), 130); },
+  zap: (size = 1) => tone({ freq: 1900 / size, to: 240, dur: 0.14, type: 'sawtooth', vol: 0.12 }),
+  crash: (k = 1) => { tone({ freq: 420, dur: 0.18, noise: true, vol: 0.4 * k }); tone({ freq: 310, to: 170, dur: 0.12, type: 'triangle', vol: 0.18 * k }); },
+  // zumbis: terra se abrindo e garras
+  dig: () => [0, 420, 900].forEach((ms) => setTimeout(() => tone({ freq: 300, dur: 0.4, noise: true, vol: 0.3 }), ms)),
+  claw: () => { tone({ freq: 3000, dur: 0.12, noise: true, vol: 0.4 }); tone({ freq: 140, to: 60, dur: 0.18, type: 'sine', vol: 0.35 }); },
   wave: () => tone({ freq: 300, to: 900, dur: 0.4, type: 'triangle', vol: 0.15 }),
 };
 

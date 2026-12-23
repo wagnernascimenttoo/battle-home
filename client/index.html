@@ -155,6 +155,22 @@
         <div class="nade-cancel" id="nade-cancel" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg></div>
       </div>
 
+      <div id="hud-floor" class="floor-panel" hidden>
+        <div class="floor-head">
+          <b>Mostre o chão livre</b>
+          <div class="seg" role="group" aria-label="Como você vai jogar">
+            <button type="button" data-stance="standing">Em pé</button><button type="button" data-stance="seated">Sentado</button>
+          </div>
+        </div>
+        <p id="floor-hint" aria-live="polite"></p>
+        <button class="btn hold" id="floor-hold">Segure e contorne o chão</button>
+        <div class="row">
+          <button class="btn" id="floor-clear">Apagar</button>
+          <button class="btn primary" id="floor-start" disabled>Jogar</button>
+        </div>
+        <button class="link" id="floor-skip">Pular: usar 2,4 m livres em volta de mim</button>
+      </div>
+
       <div id="hud-scan" class="scan">
         <svg class="guide" viewBox="0 0 200 300" aria-hidden="true">
           <path d="M100 18c19 0 32 15 32 36s-13 38-32 38-32-17-32-38 13-36 32-36zM76 100c7 6 15 9 24 9s17-3 24-9c26 5 44 17 49 42l15 92-26 5-15-68v112H53V171l-15 68-26-5 15-92c5-25 23-37 49-42z" />

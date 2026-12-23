@@ -312,7 +312,7 @@ const overCancel = (e) => {
 };
 nadeBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (nadeAt || (!state.solo && !match.canThrow)) return;
+  if (nadeAt || state.solo?.scan || (!state.solo && !match.canThrow)) return;
   if (!thrower()?.press(performance.now())) return;
   release(); // solta o gatilho da rajada
   aim.reset();

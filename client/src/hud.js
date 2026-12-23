@@ -39,6 +39,46 @@ export function drawHurt(g, sw, sh, k) {
   g.fillRect(0, 0, sw, sh);
 }
 
+// Três rasgos na tela, do lado do braço que bateu.
+export function drawClaws(g, sw, sh, k, { side = 1, heavy = false, tilt = 0 } = {}) {
+  if (k <= 0) return;
+  const s = Math.min(sw, sh) * (heavy ? 0.62 : 0.48);
+  g.save();
+  g.translate(sw * (0.5 + side * 0.08), sh * 0.44);
+  g.rotate(side * (0.55 + tilt));
+  // abrem rápido e somem devagar
+  const open = Math.min(1, (1 - k) * 7);
+  g.globalAlpha = Math.min(1, k * 1.6);
+  for (let i = -1; i <= 1; i++) {
+    const x = i * s * 0.24, half = s * (0.5 - Math.abs(i) * 0.09), w = s * 0.034, end = -half + 2 * half * open;
+    for (const [grow, color] of [[1.9, 'rgba(60,0,6,0.55)'], [1, '#c3121f']]) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(x, -half);
+      g.quadraticCurveTo(x + w * grow + s * 0.05, (end - half) / 2, x, end);
+      g.quadraticCurveTo(x - w * grow + s * 0.05, (end - half) / 2, x, -half);
+      g.fill();
+    }
+  }
+  g.restore();
+}
+
+// Arco vermelho apontando de onde veio o golpe, quando o atacante está fora da tela.
+export function drawHurtFrom(g, sw, sh, dpr, k, angle) {
+  if (k <= 0) return;
+  g.save();
+  g.translate(sw / 2, sh / 2);
+  g.rotate(angle);
+  g.globalAlpha = Math.min(1, k * 1.5);
+  g.strokeStyle = '#ff3d3d';
+  g.lineWidth = 7 * dpr;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.arc(0, 0, Math.min(sw, sh) * 0.31, -0.42, 0.42);
+  g.stroke();
+  g.restore();
+}
+
 export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, bloom = 0, aimed = 0) {
   const cx = sw / 2, cy = sh / 2;
   const base = Math.max(14 * dpr, weapon.aimRadius * Math.min(sw, sh));

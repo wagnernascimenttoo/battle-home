@@ -50,9 +50,13 @@ As moedas são ganhas jogando: por partida, por eliminação, por vitória e por
 
 São 3 granadas por onda no solo e 3 por partida com amigos. Toque rápido no botão arremessa na hora. Segurar mostra a linha do arremesso e a área da explosão: mexa o celular (ou o dedo) para escolher o ponto e solte para arremessar. Soltar sobre o **X** guarda a granada. Com a mira em um inimigo, a granada vai até ele, e nos drones explode no ar.
 
-O dano segue a curva da granada do CS, com o raio reduzido para caber em casa: 4,4 m no solo e 3,0 m com amigos. A granada não fere quem a jogou nem aliados.
+O dano segue a curva da granada do CS, com o raio reduzido para caber em casa: até 4,4 m no solo (menos em cômodo pequeno) e 3,0 m com amigos. A granada não fere quem a jogou nem aliados.
 
-Sob a mira aparece a distância do alvo. Nos inimigos virtuais ela é exata. Em pessoas (tamanho do tronco na câmera) e no chão (inclinação do celular, supondo 1,5 m de altura) é uma estimativa, marcada com "≈".
+Sob a mira aparece a distância do alvo. Nos inimigos virtuais ela é exata. Em pessoas (tamanho do tronco na câmera) e no chão (inclinação do celular, supondo 1,5 m de altura, ou 1,1 m sentado) é uma estimativa, marcada com "≈".
+
+### Chão livre (modos solo)
+
+Antes de jogar, você mostra ao jogo onde há piso: mire onde o chão acaba (na frente do sofá, da mesa, da parede), segure o botão e gire devagar, contornando. Os inimigos só existem dentro da área verde, então ninguém sobe em móvel nem atravessa parede. Escolha **Em pé** ou **Sentado**, porque a distância é calculada pela altura do celular. A marcação vale para as próximas partidas enquanto você não mudar de lugar. Quem pula esse passo joga num círculo de 2,4 m, sem nenhuma garantia sobre os móveis.
 
 ### Inimigos do modo solo
 
@@ -63,7 +67,7 @@ Sob a mira aparece a distância do alvo. Nos inimigos virtuais ela é exata. Em 
 | **Blindado** | Lento e resistente, ataque pesado |
 | **Colosso** (chefe) | Aparece a cada 5 ondas, com escolta |
 
-Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se fecha). As setas na borda da tela mostram onde estão os que você não está vendo.
+Os drones carregam o ataque antes de disparar: o olho fica vermelho e uma mira a laser aponta para você. Um tiro forte ou no olho durante a carga cancela o disparo. Os zumbis saem do chão, cercam e atacam por turnos; um tiro forte interrompe o bote. As setas na borda da tela mostram onde estão os que você não está vendo.
 
 ---
 
@@ -102,6 +106,8 @@ client/src/vision.js  IA de pose e assinatura (vision.worker.js, pose.js)
 client/src/scanner.js escaneamento guiado dos jogadores
 client/src/match.js   tela de partida multijogador
 client/src/solo.js    modos solo: drones e zumbis
+client/src/enemies.js comportamento dos drones e zumbis
+client/src/arena.js   chão livre marcado pelo jogador (floorscan.js é a tela), com testes
 client/src/waves.js   regras das ondas e do dano, sem tela e com testes
 client/src/gl/        3D: palco, armas em primeira pessoa, skins, drones, zumbis
 client/src/armory.js  Arsenal: armas e loja de skins

@@ -1,216 +1,41 @@
 // Modos solo: ondas de drones ou de zumbis ao redor do jogador (360°), chefe a cada 5 ondas.
 import * as THREE from 'three';
 import { WEAPONS, GRENADE, blastDamage } from '@shared/rules.js';
-import { Orientation, dirFromAngles, offscreenAngle, screenFov } from './orientation.js';
+import { Orientation, offscreenAngle, screenFov } from './orientation.js';
 import { FrameSensor } from './frames.js';
 import { aim } from './aim.js';
-import { quality, fitCanvas, setText } from './quality.js';
+import { LEVELS, quality, fitCanvas, setText } from './quality.js';
 import { DamageNumbers } from './damage.js';
 import { Grenades } from './grenades.js';
 import { Rangefinder } from './rangefinder.js';
 import { blastDistance } from './throw.js';
-import { DRONES, ZOMBIES, droneWave, zombieWave, waveHp, isBossWave, damageFor, segmentDistance } from './waves.js';
-import { DroneModel, Beam, warmDrones } from './gl/drones.js';
-import { ZombieModel, warmZombies } from './gl/zombies.js';
-import { toThree } from './gl/stage.js';
-import { drawBars, drawCrosshair, drawHitmark, drawHurt } from './hud.js';
+import { DRONES, ZOMBIES, droneWave, zombieWave, isBossWave, damageFor } from './waves.js';
+import { Arena } from './arena.js';
+import { FloorScan, phoneHeight } from './floorscan.js';
+import { Drone, Zombie } from './enemies.js';
+import { warmDrones } from './gl/drones.js';
+import { warmZombies } from './gl/zombies.js';
+import { ArenaMesh } from './gl/floor.js';
+import { drawBars, drawClaws, drawCrosshair, drawHitmark, drawHurt, drawHurtFrom } from './hud.js';
 import { sfx, vibrate } from './fx.js';
 import { profile } from './profile.js';
 
-const DRONE_ATTACK_DIST = 2.2;
-const ZOMBIE_ATTACK_DIST = 1.6;
-const ZOMBIE_STRIKE_AT = 0.45; // fração da animação em que o golpe acerta
+const HURT_MS = 900;
 const tmp = new THREE.Vector3();
-
-// ------------------------------------------------------------------ drones
-class Drone {
-  constructor(game, type, az, wave) {
-    this.def = DRONES[type];
-    this.game = game;
-    this.hp = this.maxHp = waveHp(this.def, wave);
-    this.az = az;
-    this.el = 5 + Math.random() * 20;
-    this.dist = 9 + Math.random() * 4;
-    this.wobble = Math.random() * Math.PI * 2;
-    this.chargeStart = 0;
-    this.nextAttack = performance.now() + 2500 + Math.random() * 2500;
-    this.smokeAt = 0;
-    this.pos = new THREE.Vector3();
-    this.model = new DroneModel(type, this.def);
-    game.stage.world.add(this.model.root);
-  }
-
-  get dir() { return dirFromAngles(this.az, this.el + Math.sin(this.wobble) * 3); }
-  get threat() { return !!this.chargeStart; }
-
-  update(dt, t) {
-    const d = this.def;
-    this.wobble += dt * 2;
-    this.az += Math.sin(this.wobble * 0.5) * dt * 8 * d.speed;
-    const stopAt = Math.max(d.keepDist ?? 0, DRONE_ATTACK_DIST);
-    if (this.dist > stopAt) this.dist -= d.speed * dt;
-    if (this.dist <= stopAt + 0.1 && t >= this.nextAttack && !this.chargeStart) this.chargeStart = t;
-    let charge = 0;
-    if (this.chargeStart) {
-      charge = Math.min(1, (t - this.chargeStart) / d.chargeMs);
-      if (charge >= 1) {
-        this.chargeStart = 0;
-        charge = 0;
-        this.nextAttack = t + 2000 + Math.random() * 2000;
-        const beam = new Beam(this.model.eyeWorld(tmp).clone(), d.color);
-        this.game.beams.push(beam);
-        this.game.stage.world.add(beam.mesh);
-        this.game.hurt(d.attack, t);
-      }
-    }
-    this.charge = charge;
-    toThree(this.dir, this.dist, this.pos);
-    const health = this.hp / this.maxHp;
-    this.model.update(dt, t, { pos: this.pos, az: this.az, charge, health });
-    if (health < 0.5 && t >= this.smokeAt) {
-      this.smokeAt = t + 90;
-      this.game.stage.particles.spawn(this.pos, { vel: [0, 0.5, 0], spread: 0.15, size: 0.15 * d.size, grow: 0.5 * d.size, life: 0.9, color: 0x2c2c2e, alpha: 0.7, map: 'puff' });
-      if (Math.random() < 0.3) this.game.stage.particles.spawn(this.pos, { spread: 1.2, size: 0.05, life: 0.3, color: 0xffd27a, additive: true, gravity: 4 });
-    }
-  }
-
-  // Retorna { gap, crit }: gap <= 0 é acerto. A câmera do drone é o ponto fraco.
-  aim(view, tol) {
-    const p = view.project(this.pos);
-    if (!p) return null;
-    const cx = view.sw / 2, cy = view.sh / 2;
-    const eye = view.project(this.model.eyeWorld(tmp));
-    const crit = !!eye && Math.hypot(eye.x - cx, eye.y - cy) <= (0.13 * this.def.size / this.dist) * view.f;
-    return { gap: Math.hypot(p.x - cx, p.y - cy) - (this.def.size * 0.5 / this.dist) * view.f - tol, crit };
-  }
-
-  get body() { return { point: this.pos, width: this.def.size * 0.4, air: true, enemy: true, ref: this }; }
-
-  anchor(out) { return out.copy(this.pos).setY(this.pos.y + this.def.size * 0.25); }
-
-  onHit(point) {
-    this.model.hit();
-    this.game.stage.particles.burst(point, 7, { spread: 1.8, size: 0.06, life: 0.35, color: 0xffd890, additive: true, gravity: 5 });
-  }
-
-  onKill() {
-    const s = this.def.size, p = this.game.stage.particles;
-    p.spawn(this.pos, { size: 0.5 * s, grow: 1.4 * s, life: 0.28, color: 0xffe2a8, additive: true, alpha: profile.settings.reduceFlashes ? 0.3 : 1 });
-    p.burst(this.pos, 8, { spread: 1.1 * s, size: 0.35 * s, grow: 0.7 * s, life: 0.55, color: 0xff7a22, additive: true, alpha: 0.8 });
-    p.burst(this.pos, 7, { vel: [0, 0.6, 0], spread: 0.7 * s, size: 0.4 * s, grow: 1.2 * s, life: 1.4, color: 0x242426, alpha: 0.8, map: 'puff' });
-    p.burst(this.pos, 12, { spread: 3.2, size: 0.05, life: 0.7, color: 0xffc46b, additive: true, gravity: 6 });
-    sfx.boom();
-  }
-
-  fall(dt) { return this.model.fall(dt); }
-  dispose() { this.model.dispose(); }
-}
-
-// ------------------------------------------------------------------ zumbis
-class Zombie {
-  constructor(game, type, az, wave) {
-    this.def = ZOMBIES[type];
-    this.game = game;
-    this.hp = this.maxHp = waveHp(this.def, wave);
-    this.az = az;
-    this.dist = 9 + Math.random() * 4;
-    this.weave = Math.random() * Math.PI * 2;
-    this.state = 'walk';
-    this.until = 0;
-    this.groanAt = performance.now() + 800 + Math.random() * 5000;
-    this.model = new ZombieModel(this.def);
-    this.model.place(this.az, this.dist);
-    game.stage.world.add(this.model.root);
-    this.head = new THREE.Vector3();
-    this.a = new THREE.Vector3();
-    this.b = new THREE.Vector3();
-  }
-
-  get dir() { return dirFromAngles(this.az, (Math.atan2(-0.4, this.dist) * 180) / Math.PI); }
-  get threat() { return this.state === 'attack' || this.dist < 3; }
-
-  walk() {
-    this.state = 'walk';
-    this.model.play(this.def.run ? 'Correr' : 'Andar', { speed: this.def.animSpeed ?? 1 });
-  }
-
-  update(dt, t) {
-    const d = this.def;
-    if (this.state === 'walk') {
-      this.weave += dt;
-      this.dist -= d.speed * dt;
-      this.az += (Math.sin(this.weave) * 0.35 * dt * 57.3) / Math.max(2, this.dist);
-      // não atravessa quem está ao lado
-      for (const o of this.game.enemies) {
-        if (o === this) continue;
-        const gapDeg = (((o.az - this.az) % 360) + 540) % 360 - 180;
-        const side = (Math.abs(gapDeg) / 57.3) * this.dist;
-        if (side < 0.7 && Math.abs(o.dist - this.dist) < 0.6) this.az -= Math.sign(gapDeg || 1) * dt * 40 / Math.max(1, this.dist);
-      }
-      if (this.dist <= ZOMBIE_ATTACK_DIST * d.scale) {
-        this.dist = ZOMBIE_ATTACK_DIST * d.scale;
-        this.state = 'attack';
-        const ms = this.model.play('Ataque', { once: true, speed: 0.75 });
-        this.strikeAt = t + ms * ZOMBIE_STRIKE_AT;
-        this.until = t + ms;
-        sfx.groan(1.25);
-      }
-    } else if (this.state === 'attack') {
-      if (this.strikeAt && t >= this.strikeAt) { this.strikeAt = 0; this.game.hurt(d.attack, t); }
-      if (t >= this.until) { this.state = 'pause'; this.until = t + 500; this.model.play('Parado'); }
-    } else if (t >= this.until) this.walk();
-    if (t >= this.groanAt) { this.groanAt = t + 4000 + Math.random() * 6000; sfx.groan(d.boss ? 0.6 : 0.8 + Math.random() * 0.4, 1 / Math.max(1, this.dist / 3)); }
-    this.model.place(this.az, this.dist);
-    this.model.update(dt, { visible: this.game.inView(this.model.root.position, 1.6 * d.scale), far: this.dist > 7 });
-  }
-
-  aim(view, tol) {
-    const s = this.def.scale, m = this.model;
-    const cx = view.sw / 2, cy = view.sh / 2;
-    m.bone('head', this.head).y += 0.09 * s;
-    const h = view.project(this.head);
-    // cabeça exige mira de verdade: sem a tolerância da arma
-    if (h && Math.hypot(h.x - cx, h.y - cy) <= (0.15 * s / h.dist) * view.f) return { gap: -1e6, crit: true };
-    let gap = Infinity;
-    for (const [from, to, r] of [['neck', 'hips', 0.24], ['hips', 'footL', 0.12], ['hips', 'footR', 0.12]]) {
-      const a = view.project(m.bone(from, this.a)), b = view.project(m.bone(to, this.b));
-      if (!a || !b) continue;
-      gap = Math.min(gap, segmentDistance(cx, cy, a, b) - (r * s / ((a.dist + b.dist) / 2)) * view.f);
-    }
-    return Number.isFinite(gap) ? { gap: gap - tol, crit: false } : null;
-  }
-
-  get body() { return { point: this.model.root.position, height: 1.65 * this.def.scale, width: 0.2 * this.def.scale, enemy: true, ref: this }; }
-
-  anchor(out) { return this.model.bone('head', out).setY(out.y + 0.25 * this.def.scale); }
-
-  onHit(point, { crit, damage }) {
-    this.model.hit();
-    this.game.stage.particles.burst(point, crit ? 12 : 7, { spread: 1.1, size: 0.07, grow: 0.06, life: 0.45, color: 0x5a0a0a, alpha: 0.9, gravity: 5 });
-    // tiro forte interrompe o avanço; o chefe não cambaleia
-    if (this.def.boss || (damage < 40 && !crit)) return;
-    this.state = 'stagger';
-    this.strikeAt = 0;
-    this.until = performance.now() + this.model.play('Dano', { once: true, speed: 1.3, fade: 0.05 });
-  }
-
-  onKill() {
-    this.model.play('Queda', { once: true, speed: 1.35, fade: 0.08 });
-    this.deadAt = performance.now();
-    sfx.groan(0.55);
-    sfx.thud();
-  }
-
-  fall(dt) { return this.model.fall(dt, performance.now() - this.deadAt); }
-  dispose() { this.model.dispose(); }
-}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const KINDS = {
-  drones: { make: Drone, defs: DRONES, wave: droneWave, warm: () => warmDrones(DRONES), noun: 'drones', record: 'soloBestWave', intro: 'Prepare-se: gire o corpo, eles vêm de todos os lados' },
-  zombies: { make: Zombie, defs: ZOMBIES, wave: zombieWave, warm: warmZombies, noun: 'zumbis', record: 'zombieBestWave', intro: 'Mire na cabeça. Gire o corpo: eles cercam você', staggerMs: 1100 },
+  drones: { make: Drone, defs: DRONES, wave: droneWave, warm: () => warmDrones(DRONES), noun: 'drones', record: 'soloBestWave', intro: 'Prepare-se: eles descem sobre a área marcada', staggerMs: 700 },
+  zombies: { make: Zombie, defs: ZOMBIES, wave: zombieWave, warm: warmZombies, noun: 'zumbis', record: 'zombieBestWave', intro: 'Mire na cabeça. Eles saem do chão e cercam você', staggerMs: 1100 },
 };
 
 const warmed = new Set();
+// Ficam entre uma partida e outra: a direção (bússola ou giroscópio) continua a mesma, então
+// o chão marcado ainda vale enquanto o jogador não mudar de lugar.
+let ori = null, lastArena = null;
+
+// three (y cima, -z norte) -> mundo do giroscópio (y norte, z cima)
+const toGyro = (v) => [v.x, -v.z, v.y];
 
 // ------------------------------------------------------------------ jogo
 export class SoloGame {
@@ -223,7 +48,8 @@ export class SoloGame {
     this.mode = mode;
     this.kind = KINDS[mode];
     this.onEnd = onEnd;
-    this.ori = new Orientation(canvas);
+    this.ori = ori ??= new Orientation(canvas);
+    this.arena = lastArena ?? Arena.open();
     this.sensor = new FrameSensor(video, {
       onLight: (light) => stage.setLight(light),
       onFlow: (r) => this.ori.onFlow(r, this.flowScale()),
@@ -235,18 +61,22 @@ export class SoloGame {
     this.numbers = new DamageNumbers();
     this.enemies = [];
     this.falling = [];
-    this.beams = [];
+    this.bolts = [];
+    this.holes = [];
+    this.turns = new Set(); // quem está atacando agora
     this.range = new Rangefinder();
-    this.nades = new Grenades({ stage, vm: this.vm, spec: GRENADE.solo, targets: () => this.enemies.map((e) => e.body), onBoom: (at) => this.blast(at) });
+    this.nades = new Grenades({ stage, vm: this.vm, spec: this.nadeSpec = { ...GRENADE.solo }, targets: () => this.enemies.map((e) => e.body), onBoom: (at) => this.blast(at) });
     this.reset();
   }
 
   reset() {
     for (const e of [...this.enemies, ...this.falling]) e.dispose();
-    for (const b of this.beams) b.mesh.removeFromParent();
+    for (const x of [...this.bolts, ...this.holes]) x.dispose();
+    this.turns.clear();
     this.enemies = [];
     this.falling = [];
-    this.beams = [];
+    this.bolts = [];
+    this.holes = [];
     this.queue = [];
     this.numbers.clear();
     this.nades.reset();
@@ -262,7 +92,7 @@ export class SoloGame {
     this.lastShot = -1e9;
     this.bloom = 0;
     this.running = false;
-    this.hurtT = -1e9;
+    this.hurtT = this.redT = -1e9;
   }
 
   // Chamar antes de start(), com a tela de carregamento à frente.
@@ -270,26 +100,43 @@ export class SoloGame {
     this.vm?.setVisible(true);
     await this.nades.load();
     const nade = this.nades.warm();
-    await this.stage.warm([...(warmed.has(this.mode) ? [] : this.kind.warm()), ...nade.world], [...(this.vm ? [this.vm.parts.casing.clone()] : []), ...nade.view]);
+    await this.stage.warm([...(warmed.has(this.mode) ? [] : [...this.kind.warm(), new ArenaMesh().root]), ...nade.world], [...(this.vm ? [this.vm.parts.casing.clone()] : []), ...nade.view]);
     warmed.add(this.mode);
     this.vm?.setVisible(false);
   }
 
+  // Primeiro o jogador mostra o chão; as ondas só começam depois.
   start() {
     this.reset();
     this.ori.start();
     this.sensor.start();
-    this.vm?.start();
-    this.vm?.setVisible(true);
     this.running = true;
     this.last = performance.now();
-    this.nextWaveAt = this.last + 1500;
-    this.banner(this.kind.intro);
+    this.scan = new FloorScan({ stage: this.stage, ori: this.ori, arena: lastArena, onDone: (arena) => this.begin(arena) });
     this._raf = requestAnimationFrame((t) => this.loop(t));
+  }
+
+  begin(arena) {
+    this.scan = null;
+    this.arena = arena;
+    if (!arena.guessed) lastArena = arena;
+    this.stage.setFloor(phoneHeight(), true);
+    // cômodo pequeno: passos mais curtos e explosão que não pega a sala inteira
+    const room = arena.typical;
+    this.pace = Math.max(0.6, Math.min(1, 0.45 + room / 7));
+    this.nadeSpec.radius = Math.max(1.6, Math.min(GRENADE.solo.radius, room * 0.8));
+    this.nadeSpec.min = Math.min(GRENADE.solo.min, room * 0.5);
+    this.nadeSpec.max = Math.min(GRENADE.solo.max, Math.max(...arena.reach));
+    this.vm?.start();
+    this.vm?.setVisible(true);
+    this.nextWaveAt = performance.now() + 1500;
+    this.banner(this.kind.intro);
   }
 
   stop() {
     this.running = false;
+    this.scan?.dispose();
+    this.scan = null;
     cancelAnimationFrame(this._raf);
     this.ori.stop();
     this.sensor.stop();
@@ -298,6 +145,7 @@ export class SoloGame {
     aim.clear(this.video);
     this.reset();
     this.nades.dispose();
+    this.stage.setFloor();
     this.stage.clear();
   }
 
@@ -312,15 +160,41 @@ export class SoloGame {
     this.wave++;
     this.nades.refill();
     const boss = isBossWave(this.wave);
-    const baseAz = this.ori.heading();
-    // o primeiro aparece à frente; o resto se espalha em 360°
-    this.queue = this.kind.wave(this.wave).map((type, i) => ({
-      type,
-      at: t + i * (this.kind.staggerMs ?? 0),
-      az: baseAz + (i === 0 ? Math.random() * 30 - 15 : Math.random() * 360),
-    }));
+    this.queue = this.kind.wave(this.wave);
+    this.nextSpawn = t;
     sfx.wave();
     this.banner(boss ? `ONDA ${this.wave}: CHEFE ${this.kind.defs.colosso.name.toUpperCase()}` : `ONDA ${this.wave}`);
+  }
+
+  // Entra um por vez, na borda do chão livre, e só enquanto couber gente.
+  spawnNext(t) {
+    // aparelho no limite: menos corpos na tela ao mesmo tempo
+    const heavy = quality.level >= LEVELS.length - 1 ? 3 : quality.level >= LEVELS.length - 2 ? 4 : 6;
+    if (!this.queue.length || t < this.nextSpawn || this.enemies.length >= Math.min(heavy, this.arena.capacity(this.wave))) return;
+    const taken = [...this.enemies, ...this.falling].map((e) => e.az);
+    const first = !this.enemies.length;
+    const type = this.queue.shift();
+    const spot = this.arena.spawn({ taken, half: this.kind.make.half(type), near: first ? this.ori.heading() : null });
+    this.enemies.push(new this.kind.make(this, type, spot, this.wave));
+    this.nextSpawn = t + this.kind.staggerMs * (0.7 + Math.random() * 0.6);
+  }
+
+  // Vez de atacar: sem isso todos batem juntos, e nenhum golpe se lê.
+  claim(e) {
+    if (this.turns.has(e)) return true;
+    if (this.turns.size >= this.arena.attackers(this.wave)) return false;
+    this.turns.add(e);
+    return true;
+  }
+
+  release(e) { this.turns.delete(e); }
+
+  get wide() { return this.canvas.width > this.canvas.height; }
+
+  // A mira está sobre este ponto? (raio em metros)
+  aimedAt(pos, radius) {
+    const p = this.view().project(pos);
+    return !!p && Math.hypot(p.x - this._view.sw / 2, p.y - this._view.sh / 2) < (radius / p.dist) * this._view.f;
   }
 
   // Projeção usada pela mira e pelos números: mundo three -> pixels do canvas.
@@ -361,7 +235,7 @@ export class SoloGame {
   get nadeHeld() { return this.nades.held; }
 
   fire() {
-    if (!this.running || this.nadeHeld) return;
+    if (!this.running || this.scan || this.nadeHeld) return;
     const t = performance.now();
     const w = this.weapon;
     if (this.reloadUntil > t || t - this.lastShot < w.fireIntervalMs) return;
@@ -390,7 +264,7 @@ export class SoloGame {
     const t = performance.now();
     let kills = 0;
     for (const e of [...this.enemies]) {
-      const dmg = blastDamage(GRENADE.solo, blastDistance(at, e.body));
+      const dmg = blastDamage(this.nadeSpec, blastDistance(at, e.body));
       if (!dmg) continue;
       this.wound(e, dmg, false, e.anchor(new THREE.Vector3()), t);
       if (e.hp <= 0) kills++;
@@ -418,7 +292,7 @@ export class SoloGame {
 
   reload(delay = 0) {
     const t = performance.now();
-    if (this.reloadUntil > t || this.ammo === this.weapon.magazine) return;
+    if (this.scan || this.reloadUntil > t || this.ammo === this.weapon.magazine) return;
     this.reloadUntil = t + delay + this.weapon.reloadMs;
     this.vmReloadAt = this.vm ? t + delay : 0;
     if (!this.vm) sfx.reload();
@@ -434,11 +308,26 @@ export class SoloGame {
     e.onKill();
   }
 
-  hurt(amount, t) {
+  // from: de onde veio, no mundo; melee: { claw, heavy } num golpe corpo a corpo
+  hurt(amount, t, from, melee = null) {
+    if (!this.running) return;
     this.hp -= amount;
     this.hurtT = t;
-    sfx.hurt();
-    vibrate(60);
+    // rajada não pisca: um clarão vermelho por vez, no máximo 2 por segundo (epilepsia)
+    if (t - this.redT > 500) this.redT = t;
+    this.hurtFrom = from.clone();
+    this.claws = melee && { side: melee.claw, heavy: melee.heavy, tilt: Math.random() * 0.4 - 0.2 };
+    if (melee) sfx.claw(); else sfx.hurt();
+    vibrate(melee ? [90, 30, 50] : 60);
+    this.jolt(melee ? (melee.heavy ? 16 : 10) : 4);
+  }
+
+  // Tranco: câmera e mundo 3D andam juntos, os botões não saem do lugar.
+  jolt(px) {
+    if (reduceMotion.matches || profile.settings.reduceFlashes) return;
+    const a = Math.random() * 6.3, x = Math.cos(a) * px, y = Math.sin(a) * px;
+    const at = (k) => ({ transform: `translate(${(x * k).toFixed(1)}px, ${(y * k).toFixed(1)}px) scale(${1 + px * 0.005 * Math.abs(k)})` });
+    for (const el of [this.video, this.stage.canvas]) el.animate([at(0), at(1), at(-0.6), at(0.3), at(0)], { duration: 260, easing: 'ease-out', composite: 'add' });
   }
 
   update(dt, t) {
@@ -446,13 +335,11 @@ export class SoloGame {
     if (this.vmReloadAt && t >= this.vmReloadAt) { this.vmReloadAt = 0; this.vm.reload(t, this.weapon.reloadMs); }
     if (this.enemies.length || this.queue.length) this.nextWaveAt = t + 2500;
     else if (t >= this.nextWaveAt) this.spawnWave(t);
-    while (this.queue.length && this.queue[0].at <= t) {
-      const { type, az } = this.queue.shift();
-      this.enemies.push(new this.kind.make(this, type, az, this.wave));
-    }
+    this.spawnNext(t);
     for (const e of this.enemies) e.update(dt, t);
     this.falling = this.falling.filter((e) => { const on = e.fall(dt); if (!on) e.dispose(); return on; });
-    this.beams = this.beams.filter((b) => b.update(dt));
+    this.bolts = this.bolts.filter((b) => b.update(dt));
+    this.holes = this.holes.filter((h) => h.update(dt));
     this.bloom = Math.max(0, this.bloom - dt * 4);
     // regeneração lenta se ninguém atacou há 4 s
     if (t - this.hurtT > 4000) this.hp = Math.min(100, this.hp + dt * 3);
@@ -479,6 +366,7 @@ export class SoloGame {
     aim.update(dt, this.weapon, this.video);
     this.stage.setFov(screenFov(profile.settings.fov, w, h, this.video.videoWidth, this.video.videoHeight, aim.zoom));
     this.stage.setOrientation(R);
+    if (this.scan) { this.scan.update(); this.stage.render(dt); this.drawScan(); return; }
     this.update(dt, t);
     if (!this.running) return;
     this.nades.update(dt, t);
@@ -489,6 +377,12 @@ export class SoloGame {
     this.draw(t, R);
   }
 
+  drawScan() {
+    const { sw, sh, dpr } = fitCanvas(this.canvas), g = this.ctx;
+    g.clearRect(0, 0, sw, sh);
+    drawCrosshair(g, sw, sh, { aimRadius: 0.03 }, dpr, false);
+  }
+
   draw(t, R) {
     const c = this.canvas, g = this.ctx;
     const { sw, sh, dpr } = fitCanvas(c);
@@ -496,7 +390,7 @@ export class SoloGame {
     const view = this.view();
 
     for (const e of this.enemies) {
-      const p = view.project(toThree(e.dir, e.dist, tmp));
+      const p = view.project(e.focus(tmp));
       if (!p || p.x < -50 || p.x > sw + 50 || p.y < -50 || p.y > sh + 50) { this.drawArrow(g, R, e, sw, sh); continue; }
       const a = view.project(e.anchor(tmp));
       if (a) drawBars(g, a, (e.def.boss ? 0.9 : 0.45) / e.dist * view.f, e, dpr);
@@ -506,7 +400,13 @@ export class SoloGame {
     drawHitmark(g, sw, sh, dpr, 1 - (t - (this.hitmarkT ?? -1e9)) / 250, this.hitmarkKill);
     this.nades.draw(g, sw, sh, dpr);
     this.numbers.draw(g, t, dpr);
-    drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 400);
+    const hurt = 1 - (t - this.hurtT) / HURT_MS;
+    drawHurt(g, sw, sh, 1 - (t - this.redT) / 400);
+    if (hurt > 0) {
+      const p = view.project(this.hurtFrom);
+      if (!p || p.x < 0 || p.x > sw) drawHurtFrom(g, sw, sh, dpr, hurt, offscreenAngle(R, toGyro(this.hurtFrom)));
+      if (this.claws) drawClaws(g, sw, sh, hurt, this.claws);
+    }
 
     this.ui.setHp(this.hp);
     this.ui.setAmmo(this.ammo, this.weapon.magazine, this.reloadUntil > t ? this.weapon.reloadMs : 0);
@@ -517,7 +417,7 @@ export class SoloGame {
   }
 
   drawArrow(g, R, e, sw, sh) {
-    const a = offscreenAngle(R, e.dir);
+    const a = offscreenAngle(R, toGyro(e.focus(tmp)));
     const r = Math.min(sw, sh) * 0.42;
     g.save();
     g.translate(sw / 2 + Math.cos(a) * r, sh / 2 + Math.sin(a) * r);
