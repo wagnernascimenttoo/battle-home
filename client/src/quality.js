@@ -1,6 +1,8 @@
 // Qualidade gráfica. Mede o ritmo real dos quadros e troca resolução por fluidez.
 import { profile } from './profile.js';
 
+// Sem teto de quadros: num aparelho que desenha a 45, limitar a 30 dava 22, porque o
+// quadro seguinte só cabia na segunda volta da tela.
 // Do mais bonito ao mais leve. Telas de celular passam de 2,5 pixels físicos por ponto:
 // desenhar o 3D em todos eles é o que mais custa numa GPU de entrada.
 export const LEVELS = [
@@ -8,7 +10,7 @@ export const LEVELS = [
   { gl: 1.5, hud: 2.0, particles: 1 },
   { gl: 1.15, hud: 1.5, particles: 0.7 },
   { gl: 0.85, hud: 1.5, particles: 0.5 },
-  { gl: 0.85, hud: 1.25, particles: 0.4, capMs: 30 }, // 30 quadros constantes em vez de 40 aos trancos
+  { gl: 0.65, hud: 1.0, particles: 0.4 },
 ];
 const KEY = 'bh.quality.v1';
 const WINDOW = 45;          // quadros por medição
@@ -18,7 +20,7 @@ const CLIMB_AFTER = 10;     // medições boas seguidas antes de tentar subir
 
 function firstGuess() {
   const saved = Number(localStorage.getItem(KEY) ?? NaN);
-  if (LEVELS[saved]) return Math.min(saved, LEVELS.length - 2);
+  if (LEVELS[saved]) return saved;
   // deviceMemory só existe no Chrome; 4 GB ou menos é aparelho de entrada
   if ((navigator.deviceMemory ?? 8) <= 4) return 2;
   return 1;
@@ -34,23 +36,16 @@ class Quality {
   get mode() { return profile.settings.quality ?? 'auto'; }
 
   begin() {
-    this.level = this.mode === 'high' ? 0 : this.mode === 'low' ? 3 : firstGuess();
+    this.level = this.mode === 'high' ? 0 : this.mode === 'low' ? LEVELS.length - 1 : firstGuess();
     this.ceiling = 0;
     this.good = 0;
     this.drop();
   }
 
-  drop() { this.sum = 0; this.n = 0; this.last = 0; this.shown = 0; }
+  drop() { this.sum = 0; this.n = 0; this.last = 0; }
 
   get spec() { return LEVELS[this.level]; }
   dpr(kind) { return Math.min(window.devicePixelRatio || 1, this.spec[kind]); }
-
-  // true: pule este quadro (nível com teto de quadros)
-  skip(t) {
-    if (this.spec.capMs && t - this.shown < this.spec.capMs) return true;
-    this.shown = t;
-    return false;
-  }
 
   // Uma vez por quadro desenhado.
   tick(t) {
@@ -62,7 +57,7 @@ class Quality {
     const avg = this.sum / this.n;
     this.sum = this.n = 0;
     this.fps = Math.round(1000 / avg);
-    if (this.mode !== 'auto' || this.spec.capMs) return;
+    if (this.mode !== 'auto') return;
     const lowest = LEVELS.length - 1;
     if (avg > (this.level === lowest - 1 ? VERY_SLOW_MS : SLOW_MS)) {
       this.good = 0;

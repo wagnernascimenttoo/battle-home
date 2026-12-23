@@ -69,7 +69,7 @@ export class Stage {
   }
 
   resize() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = quality.dpr('gl');
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = this.dprOverride ?? quality.dpr('gl');
     if (!w || !h) return;
     if (this.w !== w || this.h !== h || this.appliedDpr !== dpr || this.appliedFov !== this.fov) {
       Object.assign(this, { w, h, appliedDpr: dpr, appliedFov: this.fov });

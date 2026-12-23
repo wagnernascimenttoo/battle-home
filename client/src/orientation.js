@@ -29,6 +29,15 @@ export function toScreenAxes(R, angleDeg) {
 
 export const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
 
+// g: gravidade nos eixos do aparelho. null quando ele aponta para o chão ou o teto.
+export function postureOf(g) {
+  const x = Math.abs(g.x), y = Math.abs(g.y);
+  if (Math.hypot(x, y) < 5) return null;
+  if (y > x * 1.5) return g.y > 0 ? 'portrait-primary' : null;
+  if (x > y * 1.5) return g.x > 0 ? 'landscape-primary' : 'landscape-secondary';
+  return null;
+}
+
 export function headingOf(R) { return Math.atan2(R[2], -R[5]) / D2R; }
 
 export function dirFromAngles(azDeg, elDeg) {

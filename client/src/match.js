@@ -177,7 +177,6 @@ export class MatchView {
   loop(t) {
     if (!this.running) return;
     this._raf = requestAnimationFrame((tt) => this.loop(tt));
-    if (quality.skip(t)) return;
     quality.tick(t);
     if (this.triggerHeld && this.weapon.auto) this.tryFire();
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
