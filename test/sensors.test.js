@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FlowTracker } from '../client/src/flow.js';
-import { VisualGyro, rotationMatrix, toScreenAxes, headingOf, dirFromAngles, screenFov } from '../client/src/orientation.js';
+import { VisualGyro, postureOf, rotationMatrix, toScreenAxes, headingOf, dirFromAngles, screenFov } from '../client/src/orientation.js';
 
 // Cena sintética: textura suave e contínua, amostrada em qualquer posição fracionária.
 const waves = Array.from({ length: 40 }, (_, i) => {
@@ -96,4 +96,12 @@ test('aparelho sem giroscópio e sem devicemotion: bússola e câmera assumem', 
   assert.equal(p.source, 'visual');
   const R = p.matrix();
   assert.ok(R[7] > 0.99, 'vertical da tela aponta para cima');
+});
+
+test('posição do aparelho pela gravidade', () => {
+  assert.equal(postureOf({ x: 0, y: 9.8, z: 0 }), 'portrait-primary');
+  assert.equal(postureOf({ x: 9.8, y: 0.5, z: 0 }), 'landscape-primary');
+  assert.equal(postureOf({ x: -9.8, y: 0.5, z: 0 }), 'landscape-secondary');
+  assert.equal(postureOf({ x: 1, y: 1, z: 9.7 }), null);
+  assert.equal(postureOf({ x: 7, y: 7, z: 0 }), null);
 });

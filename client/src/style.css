@@ -61,6 +61,8 @@ table.score th, table.score td { padding: 8px; text-align: left; border-bottom: 
 table.score tr.alfa td:first-child { color: var(--alfa); }
 table.score tr.bravo td:first-child { color: var(--bravo); }
 
+table.bench th, table.bench td { padding: 6px 4px; font-variant-numeric: tabular-nums; }
+
 /* ---------- câmera / HUD ---------- */
 .screen.cam {
   --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right));
@@ -138,7 +140,7 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 /* escaneamento */
 .scan { display: none; }
 .cam[data-mode="scan"] .scan { display: block; }
-.cam[data-mode="scan"] #hud-game, .cam[data-mode="scan"] .status { display: none; }
+.cam[data-mode="bench"] #hud-game, .cam[data-mode="bench"] .status, .cam[data-mode="scan"] #hud-game, .cam[data-mode="scan"] .status { display: none; }
 .guide { position: absolute; top: 8%; left: 50%; height: 56%; transform: translateX(-50%); fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.75); stroke-width: 2; stroke-dasharray: 7 7; opacity: 0; transition: opacity 200ms; pointer-events: none; }
 .scan.no-person[data-phase="aim"] .guide { opacity: 1; }
 .scan-panel { position: absolute; left: 0; right: 0; bottom: 0; display: none; flex-direction: column; gap: 12px; padding: 16px var(--r) var(--b) var(--l); background: rgba(11,15,26,0.93); border-top: 1px solid var(--line); }

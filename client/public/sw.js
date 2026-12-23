@@ -1,5 +1,5 @@
 // Service worker: cache do app (offline após a primeira visita). WebSocket não passa por aqui.
-const CACHE = 'bh-v3';
+const CACHE = 'bh-v4';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'];
 // A IA (19 MB) entra no cache no primeiro uso: baixá-la aqui disputava rede e processador
 // com a primeira partida solo, que nem usa a IA.

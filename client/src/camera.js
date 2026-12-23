@@ -1,12 +1,12 @@
 // Acesso à câmera e aos sensores de movimento.
-export async function startCamera(video, facing = 'environment') {
+export async function startCamera(video, facing = 'environment', [width, height] = [1280, 720]) {
   stopCamera(video);
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Este navegador não dá acesso à câmera. Use HTTPS e Chrome/Safari atualizados.');
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    video: { facingMode: { ideal: facing }, width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: 30 } },
   });
   video.srcObject = stream;
   video.muted = true;
