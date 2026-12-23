@@ -2,7 +2,7 @@
 // O servidor é a autoridade: o cliente usa isto só para feedback imediato.
 
 // critMult: multiplicador de ponto fraco (cabeça do zumbi, câmera do drone), só no solo.
-// viewModel: tem modelo 3D em primeira pessoa.
+// viewModel: tem modelo 3D em primeira pessoa. auto: segurar o botão atira em rajada.
 export const WEAPONS = {
   pistol: {
     id: 'pistol', name: 'Faísca P9', category: 'Pistola',
@@ -15,10 +15,15 @@ export const WEAPONS = {
     damage: 53, fireIntervalMs: 380, magazine: 7, reloadMs: 2200,
     aimRadius: 0.045, price: 0, critMult: 2.5, viewModel: true,
   },
+  m4: {
+    id: 'm4', name: 'M4A1', category: 'Fuzil automático',
+    damage: 17, fireIntervalMs: 90, magazine: 30, reloadMs: 2700,
+    aimRadius: 0.045, price: 0, critMult: 2, viewModel: true, auto: true,
+  },
   smg: {
     id: 'smg', name: 'Enxame S30', category: 'Submetralhadora',
     damage: 12, fireIntervalMs: 100, magazine: 30, reloadMs: 1800,
-    aimRadius: 0.08, price: 400,
+    aimRadius: 0.08, price: 400, auto: true,
   },
   rifle: {
     id: 'rifle', name: 'Lança R7', category: 'Fuzil',

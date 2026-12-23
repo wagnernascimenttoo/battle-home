@@ -1,6 +1,7 @@
 import './style.css';
 import { WEAPONS, MODES, SIG_BINS, similarity, normalizeHist } from '@shared/rules.js';
-import { profile, save, addCoins, buy, equip } from './profile.js';
+import { profile, save, addCoins, equip, equippedSkin } from './profile.js';
+import { renderArmory, leaveArmory } from './armory.js';
 import { Net } from './net.js';
 import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
@@ -33,6 +34,7 @@ const match = new MatchView({ video, canvas: overlay, vision, net, ui: hud });
 // ---------------------------------------------------------------- navegação
 let backTo = 'home';
 function show(name) {
+  if (state.screen === 'armory' && name !== 'armory') leaveArmory();
   state.screen = name;
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.dataset.screen === name);
   if (name === 'home') renderHome();
@@ -79,11 +81,15 @@ function loadView3D() {
   view3d ??= (async () => {
     const [{ Stage }, { ViewModel }] = await Promise.all([import('./gl/stage.js'), import('./gl/viewmodel.js')]);
     const stage = new Stage($('stage'), video);
-    const viewModel = await ViewModel.create(stage.view, { onReloadStep: sfx.reloadStep });
-    viewModel.setVisible(false);
+    const viewModel = new ViewModel(stage.view, { onReloadStep: sfx.reloadStep });
     return { stage, viewModel };
   })().catch((e) => { view3d = null; throw e; });
   return view3d;
+}
+
+async function equipView(view, weapon = profile.equipped) {
+  await view.viewModel.equip(weapon, equippedSkin(weapon));
+  return view;
 }
 
 async function startSolo(mode) {
@@ -95,7 +101,7 @@ async function startSolo(mode) {
     $('cam-loading').style.display = '';
     $('cam-loading').textContent = mode === 'zombies' ? 'Acordando os zumbis…' : 'Montando os drones…';
     const [{ SoloGame }, { stage, viewModel }] = await Promise.all([
-      import('./solo.js'), loadView3D(),
+      import('./solo.js'), loadView3D().then(equipView),
       mode === 'zombies' ? import('./gl/zombies.js').then((m) => m.loadZombies()) : null,
     ]);
     if (state.camMode !== 'solo') return; // saiu durante o carregamento
@@ -255,9 +261,9 @@ fireBtn.addEventListener('pointerdown', (e) => {
   fireBtn.setPointerCapture(e.pointerId);
   if (state.solo) {
     state.solo.fire();
-    // a Desert Eagle já tem o clarão do cano; as outras piscam a tela
+    // as armas 3D já têm o clarão do cano; as outras piscam a tela
     if (!profile.settings.reduceFlashes && !state.solo.weapon.viewModel) flash(hud.flashEl);
-    if (state.solo.weapon.id === 'smg') state.soloAuto = setInterval(() => state.solo?.fire(), 50);
+    if (state.solo.weapon.auto) state.soloAuto = setInterval(() => state.solo?.fire(), 30);
   } else match.pressTrigger(true);
 });
 const release = () => { clearInterval(state.soloAuto); match.pressTrigger(false); };
@@ -283,7 +289,7 @@ async function enterMatch() {
   $('hud-weapon').textContent = WEAPONS[me?.weapon]?.name ?? '';
   match.setRoom(state.room, state.meId);
   // sem WebGL a partida continua, só sem a arma na tela
-  const v = await loadView3D().catch(() => null);
+  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch(() => null);
   if (state.camMode !== 'match') return;
   match.setView(v?.stage ?? null, v?.viewModel ?? null);
   match.start();
@@ -396,22 +402,6 @@ function finishScan() {
   if (clash && clash.s > 0.8) {
     $('lobby-error').textContent = `Atenção: a roupa parece muito com a de ${clash.p.name} (${Math.round(clash.s * 100)}%). Acertos entre vocês podem falhar. Troquem de camiseta ou usem coletes de cores diferentes.`;
   }
-}
-
-// ---------------------------------------------------------------- arsenal
-function renderArmory() {
-  $('armory-coins').textContent = profile.coins;
-  $('armory-list').innerHTML = Object.values(WEAPONS).map((w) => {
-    const owned = profile.unlocked.includes(w.id);
-    const eq = profile.equipped === w.id;
-    const action = eq ? '<span class="tag">Equipada</span>'
-      : owned ? `<button class="btn tiny" data-equip="${w.id}">Equipar</button>`
-        : `<button class="btn tiny" data-buy="${w.id}" ${profile.coins < w.price ? 'disabled' : ''}>◆ ${w.price}</button>`;
-    return `<li><div><b>${esc(w.name)}</b> <small>${esc(w.category)}</small>
-      <div class="stats">Dano ${w.damage} · ${Math.round(60000 / w.fireIntervalMs)} tiros/min · pente ${w.magazine}</div></div>${action}</li>`;
-  }).join('');
-  $('armory-list').querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { buy(b.dataset.buy); renderArmory(); }));
-  $('armory-list').querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => { equip(b.dataset.equip); renderArmory(); }));
 }
 
 // ---------------------------------------------------------------- ajustes

@@ -91,7 +91,8 @@ client/src/vision.js  IA de pose e extração da assinatura
 client/src/match.js   tela de partida multijogador
 client/src/solo.js    modos solo: drones e zumbis
 client/src/waves.js   regras das ondas e do dano, sem tela e com testes
-client/src/gl/        3D: palco, arma em primeira pessoa, drones, zumbis
+client/src/gl/        3D: palco, armas em primeira pessoa, skins, drones, zumbis
+client/src/armory.js  Arsenal: armas e loja de skins
 client/src/main.js    interface e fluxo das telas
 test/                 testes das regras do servidor
 ```

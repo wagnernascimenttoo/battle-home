@@ -175,7 +175,7 @@ export class MatchView {
       this.lastDetect = t;
       this.vision.update(this.video);
     }
-    if (this.triggerHeld && this.weapon.id === 'smg') this.tryFire();
+    if (this.triggerHeld && this.weapon.auto) this.tryFire();
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
     this.last = t;
     this.bloom = Math.max(0, this.bloom - dt * 4);

@@ -98,3 +98,17 @@ export function glowTexture(stops, size = 128) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// Pintura: projeta a arma inteira de lado em uma única textura (2:1), para a skin atravessar
+// as peças sem emendas. `view` = { back: z traseiro, length: comprimento, y: altura central }.
+export function painted(parts, material, view) {
+  const g = mergeGeometries(parts.map((p) => boxUV(p)));
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  const h = view.length / 2;
+  for (let i = 0; i < p.count; i++) {
+    const front = Math.abs(n.getZ(i)) > 0.8 ? p.getX(i) : 0;
+    const top = Math.abs(n.getY(i)) > 0.7 ? p.getX(i) : 0;
+    uv.setXY(i, (view.back - p.getZ(i) + front) / view.length, 0.5 + (p.getY(i) - view.y + top) / h);
+  }
+  return new THREE.Mesh(g, material);
+}
