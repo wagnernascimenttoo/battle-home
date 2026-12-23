@@ -256,7 +256,7 @@ export class SoloGame {
   // Chamar antes de start(), com a tela de carregamento à frente.
   async prepare() {
     this.vm?.setVisible(true);
-    await this.stage.warm(warmed.has(this.mode) ? [] : this.kind.warm());
+    await this.stage.warm(warmed.has(this.mode) ? [] : this.kind.warm(), this.vm ? [this.vm.parts.casing.clone()] : []);
     warmed.add(this.mode);
     this.vm?.setVisible(false);
   }

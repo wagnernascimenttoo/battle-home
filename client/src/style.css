@@ -184,3 +184,20 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
   #scan-hint { font-size: 18px; }
   .checks { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ---------- arsenal: abas e skins ---------- */
+.tabs .on, .skins .row .on { border-color: var(--acc); color: var(--acc); }
+.weapons[hidden], .skins[hidden] { display: none; }
+.skins { display: flex; flex-direction: column; gap: 12px; }
+.skin-view { position: relative; height: 210px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #2a3550, #0e1422 75%); }
+#skin-stage, #skin-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#skin-status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 14px; pointer-events: none; text-align: center; }
+.skin-info { position: absolute; left: 14px; bottom: 10px; display: flex; flex-direction: column; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.skin-info b { font-size: 18px; }
+.skin-info small { color: var(--dim); }
+.skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 8px; }
+.skin { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.skin i { display: block; height: 40px; border-radius: 8px; }
+.skin b { font-size: 12px; line-height: 1.2; min-height: 2.4em; }
+.skin small { font-size: 12px; color: var(--warn); }
+.skin.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }

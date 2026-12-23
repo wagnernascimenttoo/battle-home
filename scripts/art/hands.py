@@ -4,7 +4,8 @@ Modelagem por campo de distância (SDF): cápsulas e elipsoides fundidos, triang
 marching cubes. Eixos em metros, iguais aos de client/src/gl/deagle.js: cano para -Z, cima +Y.
 
     pip install numpy scikit-image trimesh fast-simplification
-    python scripts/art/hands.py client/src/assets/hands.glb
+    python scripts/art/hands.py client/src/assets      # grava hands.glb e hand-support.glb
+    (depois: npx @gltf-transform/cli meshopt ARQUIVO ARQUIVO --level medium)
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -86,7 +87,20 @@ def left():
     return dict(palm=palm, fingers=fingers, thumb=thumb, pads=pads, wrist=wrist), sleeve
 
 
-def build(hand, sleeve, lo, hi, step=0.0017, target=8500):
+def support():
+    """Mão esquerda por baixo do guarda-mão do fuzil: palma para cima, dedos subindo pela direita."""
+    zs = [-.306, -.286, -.267, -.249]
+    fingers = [([(-.029, .000, z), (-.010, -.011, z), (.021, -.004, z), (.0365, .020, z), (.032, .043, z)],
+                [.0118, .0114, .0106, .0098, .0088]) for z in zs]
+    palm = [((-.022, -.013, -.302), (-.020, -.016, -.250), .0165, .0180), ((-.028, -.006, -.296), (-.030, -.014, -.244), .0150, .0170)]
+    thumb = ([(-.030, -.004, -.248), (-.040, .018, -.262), (-.037, .038, -.282), (-.028, .052, -.300)], [.0150, .0128, .0112, .0094])
+    pads = [((-.0415, -.006, z), (.0060, .0100, .0078)) for z in zs]
+    wrist = ([(-.027, -.018, -.244), (-.044, -.046, -.195), (-.062, -.076, -.140)], [.024, .025, .028])
+    sleeve = [(-.049, -.055, -.178), (-.098, -.133, -.030), (-.155, -.220, .150)], [.032, .040, .050]
+    return dict(palm=palm, fingers=fingers, thumb=thumb, pads=pads, wrist=wrist), sleeve
+
+
+def build(hand, sleeve, lo, hi, step=0.0017, target=5000):
     axes = [np.arange(l, h, step) for l, h in zip(lo, hi)]
     P = np.stack(np.meshgrid(*axes, indexing='ij'), -1).astype(np.float32)
 
@@ -130,14 +144,21 @@ def build(hand, sleeve, lo, hi, step=0.0017, target=8500):
     return m
 
 
+JOBS = {
+    'hands.glb': {
+        'right': (right, (-.05, -.31, -.105), (.175, -.012, .335)),
+        'left': (left, (-.195, -.31, -.110), (.060, -.012, .330)),
+    },
+    'hand-support.glb': {'left': (support, (-.215, -.280, -.330), (.056, .070, .155))},
+}
+
 if __name__ == '__main__':
-    scene = trimesh.Scene()
-    with ProcessPoolExecutor(2) as pool:
-        jobs = {
-            'right': pool.submit(build, *right(), (-.05, -.31, -.105), (.175, -.012, .335)),
-            'left': pool.submit(build, *left(), (-.195, -.31, -.110), (.060, -.012, .330)),
-        }
-        for name, job in jobs.items():
-            scene.add_geometry(job.result(), node_name=name, geom_name=name)
-    open(sys.argv[1], 'wb').write(scene.export(file_type='glb'))
-    print({k: len(g.faces) for k, g in scene.geometry.items()})
+    with ProcessPoolExecutor(3) as pool:
+        running = {f: {n: pool.submit(build, *pose(), lo, hi) for n, (pose, lo, hi) in parts.items()} for f, parts in JOBS.items()}
+        for file, parts in running.items():
+            scene = trimesh.Scene()
+            for name, job in parts.items():
+                scene.add_geometry(job.result(), node_name=name, geom_name=name)
+            with open(f'{sys.argv[1]}/{file}', 'wb') as out:
+                out.write(scene.export(file_type='glb'))
+            print(file, {k: len(g.faces) for k, g in scene.geometry.items()})

@@ -189,7 +189,24 @@
       <div class="panel">
         <h2>Arsenal</h2>
         <div class="coins">◆ <span id="armory-coins">0</span></div>
+        <div class="row tabs" role="tablist">
+          <button class="btn small" role="tab" data-armory-tab="weapons">Armas</button>
+          <button class="btn small" role="tab" data-armory-tab="skins">Skins</button>
+        </div>
         <ul class="weapons" id="armory-list"></ul>
+        <div id="armory-skins" class="skins" hidden>
+          <div class="row">
+            <button class="btn small" data-skin-weapon="deagle">Desert Eagle</button>
+            <button class="btn small" data-skin-weapon="m4">M4A1</button>
+          </div>
+          <div class="skin-view">
+            <div id="skin-stage"></div>
+            <span id="skin-status"></span>
+            <div class="skin-info"><b id="skin-name"></b><small id="skin-rarity"></small></div>
+          </div>
+          <button class="btn primary" id="skin-action"></button>
+          <div class="skin-grid" id="skin-grid"></div>
+        </div>
         <button class="btn ghost" data-back>Voltar</button>
       </div>
     </section>
