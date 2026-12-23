@@ -39,7 +39,10 @@
         <p class="sub">Laser tag em realidade aumentada. Seu celular é o blaster.</p>
         <div class="coins">◆ <span id="home-coins">0</span></div>
         <input id="name" class="field" maxlength="16" placeholder="Seu nome" autocomplete="nickname" />
-        <button class="btn primary" id="go-solo">Solo: drones</button>
+        <div class="row">
+          <button class="btn primary" id="go-solo">Solo: drones</button>
+          <button class="btn primary zombie" id="go-zombies">Solo: zumbis</button>
+        </div>
         <div class="row">
           <button class="btn" id="go-create-ffa">Criar sala: todos contra todos</button>
           <button class="btn" id="go-create-teams">Criar sala: equipes 3v3</button>
@@ -78,6 +81,7 @@
     <!-- Câmera (escaneamento e jogo) -->
     <section class="screen cam" data-screen="cam">
       <video id="video" playsinline muted></video>
+      <canvas id="stage"></canvas>
       <canvas id="overlay"></canvas>
       <div id="flash" class="flash"></div>
 

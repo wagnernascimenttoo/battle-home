@@ -1,12 +1,19 @@
 // Regras compartilhadas entre cliente e servidor.
 // O servidor é a autoridade: o cliente usa isto só para feedback imediato.
 
+// critMult: multiplicador de ponto fraco (cabeça do zumbi, câmera do drone), só no solo.
+// viewModel: tem modelo 3D em primeira pessoa.
 export const WEAPONS = {
   pistol: {
     id: 'pistol', name: 'Faísca P9', category: 'Pistola',
     damage: 25, fireIntervalMs: 300, magazine: 12, reloadMs: 1200,
     aimRadius: 0.06, // fração da largura da tela tolerada em torno da mira
     price: 0,
+  },
+  deagle: {
+    id: 'deagle', name: 'Desert Eagle', category: 'Pistola pesada',
+    damage: 53, fireIntervalMs: 380, magazine: 7, reloadMs: 2200,
+    aimRadius: 0.045, price: 0, critMult: 2.5, viewModel: true,
   },
   smg: {
     id: 'smg', name: 'Enxame S30', category: 'Submetralhadora',

@@ -1,5 +1,5 @@
 // Service worker: cache do app (offline após a primeira visita). WebSocket não passa por aqui.
-const CACHE = 'bh-v1';
+const CACHE = 'bh-v2';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg',
   '/mediapipe/wasm/vision_wasm_internal.js', '/mediapipe/wasm/vision_wasm_internal.wasm',
   '/models/pose_landmarker_lite.task'];

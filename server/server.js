@@ -16,7 +16,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
   '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.task': 'application/octet-stream',
-  '.ico': 'image/x-icon', '.mp3': 'audio/mpeg',
+  '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.webp': 'image/webp',
 };
 
 function serveStatic(req, res) {

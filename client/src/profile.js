@@ -6,11 +6,11 @@ const KEY = 'bh.profile.v1';
 const DEFAULTS = {
   name: '',
   coins: 0,
-  unlocked: ['pistol'],
-  equipped: 'pistol',
+  unlocked: ['pistol', 'deagle'],
+  equipped: 'deagle',
   safetyAccepted: false,
   settings: { reduceFlashes: false, haptics: true, sound: true, showSkeleton: false, fov: 62 },
-  stats: { soloBestWave: 0, matches: 0, tags: 0 },
+  stats: { soloBestWave: 0, zombieBestWave: 0, matches: 0, tags: 0 },
 };
 
 export const profile = load();
@@ -18,6 +18,8 @@ export const profile = load();
 function load() {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // perfis de antes da Desert Eagle: recebem a arma já equipada, uma única vez
+    if (p.unlocked && !p.unlocked.includes('deagle')) { p.unlocked.push('deagle'); p.equipped = 'deagle'; }
     return { ...DEFAULTS, ...p, settings: { ...DEFAULTS.settings, ...p.settings }, stats: { ...DEFAULTS.stats, ...p.stats } };
   } catch { return structuredClone(DEFAULTS); }
 }
