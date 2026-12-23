@@ -222,3 +222,39 @@ table.bench th, table.bench td { padding: 6px 4px; font-variant-numeric: tabular
 .skin b { font-size: 12px; line-height: 1.2; min-height: 2.4em; }
 .skin small { font-size: 12px; color: var(--warn); }
 .skin.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+
+/* ---------- granada ---------- */
+.nade { width: 64px; height: 64px; right: calc(var(--r) + 132px); bottom: calc(var(--b) + 4px); }
+.nade .pin { fill: none; stroke: #fff; stroke-width: 3; }
+.nade i { position: absolute; right: -4px; top: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #fff; color: #0b0f1a; font: 800 13px/22px system-ui, sans-serif; text-align: center; pointer-events: none; }
+.nade.empty { opacity: 0.4; }
+.nade-held .nade .face { fill: rgba(190,38,26,0.85); }
+.nade-held .nade .track { stroke: #ff8a7d; }
+/* soltar o dedo aqui guarda a granada */
+.nade-cancel { position: absolute; width: 56px; height: 56px; right: calc(var(--r) + 136px); bottom: calc(var(--b) + 176px); border-radius: 50%; background: rgba(6,9,16,0.7); border: 2px solid rgba(255,255,255,0.5); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.nade-cancel svg { width: 26px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.nade-held .nade-cancel { opacity: 1; }
+.nade-cancel.over { background: #fff; }
+.nade-cancel.over svg { stroke: #0b0f1a; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .nade { width: 60px; height: 60px; right: calc(var(--r) + 36px); bottom: calc(var(--b) + 146px); }
+  .nade-cancel { right: calc(var(--r) + 150px); bottom: calc(var(--b) + 190px); }
+}
+
+/* ---------- marcação do chão ---------- */
+.mapping #hud-game, .mapping .status, .mapping .banner { display: none; }
+.floor-panel { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px var(--r) var(--b) var(--l); background: rgba(11,15,26,0.93); border-top: 1px solid var(--line); }
+.floor-panel[hidden] { display: none; }
+.floor-panel p { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; min-height: 2.6em; text-wrap: balance; }
+.floor-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--dim); font-size: 15px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
+.seg button { padding: 10px 12px; border: 0; background: var(--panel); color: var(--dim); font: 700 13px system-ui, sans-serif; }
+.seg button.on { background: rgba(25,227,177,0.16); color: var(--acc); }
+.hold { min-height: 60px; font-size: 17px; touch-action: none; border-color: var(--acc); color: var(--acc); }
+.hold.on { background: var(--acc); color: #04120d; }
+.link { border: 0; background: none; color: var(--dim); font: 600 14px system-ui, sans-serif; text-decoration: underline; padding: 6px; min-height: 32px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .floor-panel { left: auto; top: 0; width: 36%; min-width: 270px; justify-content: center; gap: 9px; padding: var(--t) var(--r) var(--b) 18px; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+  .floor-panel p { font-size: 15px; }
+  .hold { min-height: 52px; font-size: 15px; }
+}

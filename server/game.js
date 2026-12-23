@@ -1,11 +1,14 @@
 // Lógica de salas e partidas. Sem I/O: testável isoladamente.
 import { randomUUID } from 'node:crypto';
 import {
-  WEAPONS, MODES, MATCH, TEAMS, makeRoomCode, bestMatch, isValidSignature,
+  WEAPONS, GRENADE, MODES, MATCH, TEAMS, makeRoomCode, bestMatch, blastDamage, isValidSignature,
 } from '../shared/rules.js';
 
 const MAX_NAME = 16;
 const RECONNECT_GRACE_MS = 30_000;
+// prazo entre arremesso e explosão: o voo mais curto e o mais longo, com folga para a rede
+const GRENADE_MIN_MS = 300;
+const GRENADE_MAX_MS = 4000;
 
 function cleanName(name) {
   const s = String(name ?? '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, MAX_NAME);
@@ -85,6 +88,7 @@ export class Room {
       signature: null, connected: true, disconnectedAt: null,
       hp: MATCH.maxHp, alive: true, respawnAt: 0, protectedUntil: 0,
       weapon: 'pistol', ammo: WEAPONS.pistol.magazine, reloadUntil: 0, lastShotAt: 0,
+      grenades: GRENADE.count, lastGrenadeAt: 0, thrown: new Map(),
       tags: 0, deaths: 0, shots: 0, hits: 0,
     };
     this.players.set(id, p);
@@ -189,6 +193,7 @@ export class Room {
       Object.assign(p, {
         hp: MATCH.maxHp, alive: true, respawnAt: 0, protectedUntil: t + MATCH.spawnProtectionMs,
         ammo: WEAPONS[p.weapon].magazine, reloadUntil: 0, lastShotAt: 0,
+        grenades: GRENADE.count, lastGrenadeAt: 0, thrown: new Map(),
         tags: 0, deaths: 0, shots: 0, hits: 0,
       });
     }
@@ -231,30 +236,71 @@ export class Room {
 
     // Compara com TODOS os jogadores (inclusive aliados): se a roupa parecer mais com
     // um aliado, é melhor não marcar acerto do que punir o inimigo errado.
-    const others = [...this.players.values()].filter((o) => o.id !== p.id);
-    const m = bestMatch(observation, others);
-    if (!m || m.score < MATCH.minMatchScore || m.margin < MATCH.minMatchMargin) {
-      return { result: 'unidentified', score: m?.score ?? 0 };
-    }
-    const target = this.players.get(m.id);
+    const { target, score } = this.identify(p, observation);
+    if (!target) return { result: 'unidentified', score };
     if (!this.isOpponent(p, target)) return { result: 'friendly', targetId: target.id };
     if (!target.alive) return { result: 'target_down', targetId: target.id };
     if (target.protectedUntil > t) return { result: 'protected', targetId: target.id };
 
     p.hits++;
-    target.hp = Math.max(0, target.hp - w.damage);
-    this.events.push({ type: 'hit', shooterId: p.id, targetId: target.id, damage: w.damage, hp: target.hp });
-    if (target.hp === 0) this.tag(p, target, t);
-    return { result: 'hit', targetId: target.id, damage: w.damage, score: m.score };
+    this.wound(p, target, w.damage, t, p.weapon);
+    return { result: 'hit', targetId: target.id, damage: w.damage, score };
   }
 
-  tag(shooter, target, t) {
+  identify(p, observation) {
+    const m = bestMatch(observation, [...this.players.values()].filter((o) => o.id !== p.id));
+    const ok = m && m.score >= MATCH.minMatchScore && m.margin >= MATCH.minMatchMargin;
+    return { target: ok ? this.players.get(m.id) : null, score: m?.score ?? 0 };
+  }
+
+  wound(p, target, damage, t, weapon) {
+    target.hp = Math.max(0, target.hp - damage);
+    this.events.push({ type: 'hit', shooterId: p.id, targetId: target.id, damage, hp: target.hp });
+    if (target.hp === 0) this.tag(p, target, t, weapon);
+  }
+
+  // Arremesso: gasta a granada e abre o prazo para o aviso da explosão.
+  throwGrenade(id, throwId) {
+    const p = this.players.get(id), t = this.now();
+    if (!p || this.state !== 'playing' || !p.alive || p.grenades <= 0) return false;
+    if (p.lastGrenadeAt && t - p.lastGrenadeAt < GRENADE.cooldownMs * 0.85) return false;
+    p.grenades--;
+    p.lastGrenadeAt = t;
+    p.thrown.set(Number(throwId), t);
+    this.events.push({ type: 'grenade', playerId: id });
+    return true;
+  }
+
+  // hits: [{ observation, dist }]: quem o cliente via na área. Como no tiro, quem foi
+  // atingido e quanto perdeu é decidido aqui. Vale mesmo se quem jogou já caiu.
+  explodeGrenade(id, throwId, hits) {
+    const p = this.players.get(id), t = this.now();
+    const at = p?.thrown.get(Number(throwId));
+    if (at === undefined || this.state !== 'playing') return [];
+    p.thrown.delete(Number(throwId));
+    if (t - at < GRENADE_MIN_MS || t - at > GRENADE_MAX_MS) return [];
+    this.events.push({ type: 'boom', playerId: id });
+    const done = new Map();
+    for (const h of Array.isArray(hits) ? hits.slice(0, MODES.teams.maxPlayers) : []) {
+      if (!isValidSignature(h?.observation)) continue;
+      const { target } = this.identify(p, h.observation);
+      if (!target || done.has(target.id) || !this.isOpponent(p, target) || !target.alive || target.protectedUntil > t) continue;
+      const damage = blastDamage(GRENADE.match, h.dist);
+      if (!damage) continue;
+      done.set(target.id, damage);
+      this.wound(p, target, damage, t, GRENADE.id);
+      if (this.state !== 'playing') break;
+    }
+    return [...done].map(([targetId, damage]) => ({ targetId, damage }));
+  }
+
+  tag(shooter, target, t, weapon) {
     target.alive = false;
     target.deaths++;
     target.respawnAt = t + MATCH.respawnMs;
     shooter.tags++;
     if (this.mode.teams) this.teamScore[shooter.team]++;
-    this.events.push({ type: 'tag', shooterId: shooter.id, targetId: target.id, weapon: shooter.weapon });
+    this.events.push({ type: 'tag', shooterId: shooter.id, targetId: target.id, weapon });
     const reached = this.mode.teams
       ? this.teamScore[shooter.team] >= this.mode.scoreLimit
       : shooter.tags >= this.mode.scoreLimit;
@@ -313,7 +359,7 @@ export class Room {
       players: [...this.players.values()].map((p) => ({
         id: p.id, name: p.name, team: p.team, scanned: !!p.signature, signature: p.signature, connected: p.connected,
         hp: p.hp, alive: p.alive, respawnInMs: p.alive ? 0 : Math.max(0, p.respawnAt - t),
-        protected: p.protectedUntil > t, weapon: p.weapon, ammo: p.ammo,
+        protected: p.protectedUntil > t, weapon: p.weapon, ammo: p.ammo, grenades: p.grenades,
         reloading: p.reloadUntil > t, tags: p.tags, deaths: p.deaths,
         accuracy: p.shots ? Math.round((p.hits / p.shots) * 100) : 0,
       })),

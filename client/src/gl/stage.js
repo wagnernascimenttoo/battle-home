@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Particles } from './particles.js';
 import { quality } from '../quality.js';
+import { floorMask } from './floor.js';
 
+export const STANDING = 1.5, SEATED = 1.1; // altura do celular na mão, em metros
+export let FLOOR_Y = -STANDING;             // muda com a postura escolhida no modo solo
 const tint = new THREE.Color();
 
 // mundo do giroscópio (x leste, y norte, z cima) -> three (y cima, -z norte)
@@ -37,6 +40,8 @@ export class Stage {
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 60);
     this.viewCamera = new THREE.PerspectiveCamera(48, 1, 0.01, 5);
     this.particles = new Particles(this.world);
+    this.floor = floorMask();
+    this.world.add(this.floor);
     this.light = { r: 0.6, g: 0.6, b: 0.6 }; // cor média do ambiente, medida fora daqui
     this._m = new THREE.Matrix4();
   }
@@ -46,6 +51,13 @@ export class Stage {
     this._m.set(R[0], R[1], R[2], 0, R[6], R[7], R[8], 0, -R[3], -R[4], -R[5], 0, 0, 0, 0, 1);
     this.camera.quaternion.setFromRotationMatrix(this._m);
     this.camera.updateMatrixWorld();
+  }
+
+  // height: altura do celular; mask: esconder o que estiver abaixo do piso
+  setFloor(height = STANDING, mask = false) {
+    FLOOR_Y = -height;
+    this.floor.position.y = FLOOR_Y - 0.015;
+    this.floor.visible = mask;
   }
 
   setFov(fov) { this.fov = fov; }

@@ -1,6 +1,8 @@
 // Drones 3D originais, montados em código. Medidas em "tamanhos": 1 = envergadura do drone.
 import * as THREE from 'three';
 import { box, merged, noiseTexture } from './geo.js';
+import { shadowBlob } from './floor.js';
+import { FLOOR_Y } from './stage.js';
 
 const cyl = (rt, rb, h, x, y, z, seg = 16, rx = 0, rz = 0) => {
   const g = new THREE.CylinderGeometry(rt, rb, h, seg);
@@ -144,6 +146,9 @@ function template(type, color) {
   return root;
 }
 
+// Menor giro de um ângulo ao outro, em radianos.
+const turnTo = (from, to) => ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+
 const BLADES_NEAR = 6; // além disso, só o disco borrado da hélice aparece
 
 export class DroneModel {
@@ -159,76 +164,155 @@ export class DroneModel {
     this.base = new THREE.Color(def.color);
     this.hot = new THREE.Color(0xff2a1a);
     this.rotors = this.body.children.filter((c) => c.name.startsWith('rotor'));
-    this.bank = 0;
+    this.pitch = this.roll = 0;
     this.shake = 0;
-    this.prevAz = null;
+    this.yaw = null;
+    this.shadow = shadowBlob(def.size * 0.95);
   }
+
+  attach(world) { world.add(this.root, this.shadow); }
 
   hit() { this.shake = 1; }
 
-  // pos: posição no mundo; az em graus; charge 0..1 (carregando ataque)
-  update(dt, t, { pos, az, charge, health }) {
-    const lateral = this.prevAz == null || dt <= 0 ? 0 : (az - this.prevAz) / dt;
-    this.prevAz = az;
-    this.bank += (Math.max(-0.5, Math.min(0.5, lateral * 0.045)) - this.bank) * Math.min(1, dt * 4);
-    this.shake = Math.max(0, this.shake - dt * 5);
+  // acc: aceleração no mundo (m/s²): o drone se inclina para onde acelera, como um de verdade.
+  // charge 0..1: carregando o ataque; kick 0..1: coice do disparo
+  update(dt, t, { pos, acc, charge, health, kick = 0, visible = true }) {
+    this.root.visible = this.shadow.visible = visible;
     this.root.position.copy(pos);
-    this.root.rotation.set(0, Math.atan2(-pos.x, -pos.z), 0);
-    const wob = health < 0.4 ? 0.10 : 0.03;
+    const face = Math.atan2(-pos.x, -pos.z);
+    // vira com atraso, em vez de encarar o jogador grudado
+    if (this.yaw == null) this.yaw = face;
+    const turn = turnTo(this.yaw, face), max = dt * 3.2;
+    this.yaw += Math.max(-max, Math.min(max, turn));
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = 1 - Math.exp(-dt / 0.12);
+    const ahead = acc.x * s + acc.z * c, side = acc.x * c - acc.z * s;
+    const lim = (v) => Math.max(-0.6, Math.min(0.6, v));
+    this.pitch += (lim(ahead * 0.085) - this.pitch) * k;
+    this.roll += (lim(-side * 0.085) - this.roll) * k;
+    this.shake = Math.max(0, this.shake - dt * 5);
+    this.root.rotation.set(0, this.yaw, 0);
+    const wob = health < 0.4 ? 0.09 : 0.018;
     this.body.rotation.set(
-      0.10 + Math.sin(t / 310 + az) * wob - this.shake * 0.35,
-      Math.sin(t / 700 + az) * 0.10,
-      -this.bank + Math.sin(t / 260) * wob + this.shake * 0.25 * Math.sin(t / 20),
+      this.pitch + Math.sin(t / 310 + this.root.id) * wob - this.shake * 0.35 - kick * 0.22,
+      Math.sin(t / 900 + this.root.id) * 0.05,
+      this.roll + Math.sin(t / 260 + this.root.id) * wob + this.shake * 0.25 * Math.sin(t / 20),
     );
-    // olho acompanha a altura do jogador
-    this.eye.rotation.x = Math.atan2(pos.y, Math.hypot(pos.x, pos.z)) - 0.10;
+    // olho acompanha a altura do jogador, compensando a inclinação do corpo
+    this.eye.rotation.x = Math.atan2(pos.y, Math.hypot(pos.x, pos.z)) - this.body.rotation.x;
     const near = pos.lengthSq() < BLADES_NEAR * BLADES_NEAR;
     this.rotors.forEach((r, i) => { r.children[0].visible = near; r.rotation.y += (i % 2 ? 1 : -1) * dt * 55; });
     this.iris.material.color.copy(this.base).lerp(this.hot, charge ? 0.35 + 0.65 * charge : 0).multiplyScalar(1 + charge * 1.5);
     this.iris.scale.setScalar(1 + charge * 0.9);
+    this.castShadow();
+  }
+
+  // Mais alto, sombra maior e mais fraca.
+  castShadow() {
+    const { x, y, z } = this.root.position, h = Math.max(0, y - FLOOR_Y);
+    this.shadow.position.set(x, FLOOR_Y + 0.006, z);
+    this.shadow.scale.setScalar(this.def.size * (0.85 + h * 0.18));
+    this.shadow.material.opacity = Math.max(0, 0.75 - h * 0.2);
   }
 
   eyeWorld(out) { return this.iris.getWorldPosition(out); }
 
-  // Abatido: perde sustentação e cai girando. Retorna false quando termina.
-  fall(dt) {
-    this.fallV = (this.fallV ?? 0.6) - 9.8 * dt;
-    this.root.position.y += this.fallV * dt;
-    this.body.rotation.x += dt * 4.5;
-    this.body.rotation.z += dt * 6;
-    for (const r of this.rotors) r.rotation.y += dt * 9;
-    return this.root.position.y > -1.7;
+  // Abatido: perde sustentação, cai girando, quica e fica no chão. Retorna false quando termina.
+  // onLand é chamado a cada batida no chão.
+  fall(dt, vel, onLand) {
+    const p = this.root.position, rest = FLOOR_Y + this.def.size * 0.09;
+    this.fallV ??= vel.clone().setY(Math.max(0.4, vel.y));
+    this.spin ??= new THREE.Vector3(3 + Math.random() * 3, 5 * (Math.random() < 0.5 ? -1 : 1), 3 + Math.random() * 4);
+    if (!this.landed) {
+      this.fallV.y -= 9.8 * dt;
+      p.addScaledVector(this.fallV, dt);
+      this.body.rotation.x += this.spin.x * dt;
+      this.root.rotation.y += this.spin.y * dt;
+      this.body.rotation.z += this.spin.z * dt;
+      if (p.y <= rest) {
+        p.y = rest;
+        onLand?.(-this.fallV.y);
+        if (this.fallV.y > -1.6) { this.landed = 0.001; }
+        this.fallV.set(this.fallV.x * 0.45, -this.fallV.y * 0.28, this.fallV.z * 0.45);
+        this.spin.multiplyScalar(0.35);
+      }
+    } else {
+      this.landed += dt;
+      // assenta deitado, no ângulo mais próximo
+      const k = 1 - Math.exp(-dt / 0.06);
+      for (const a of ['x', 'z']) this.body.rotation[a] += (Math.round(this.body.rotation[a] / Math.PI) * Math.PI + 0.12 - this.body.rotation[a]) * k;
+      if (this.landed > 1.3) p.y -= dt * this.def.size * 0.9; // some no piso
+    }
+    for (const r of this.rotors) r.rotation.y += dt * (this.landed ? 0 : 9);
+    this.castShadow();
+    if (this.landed > 1.3) this.shadow.material.opacity *= Math.max(0, 1 - (this.landed - 1.3) / 0.5);
+    return !(this.landed > 1.8);
   }
 
-  dispose() { this.iris.material.dispose(); this.root.removeFromParent(); }
+  dispose() { this.iris.material.dispose(); this.shadow.material.dispose(); this.root.removeFromParent(); this.shadow.removeFromParent(); }
 }
 
 // Um de cada, para preparar a GPU antes do jogo. Não descartar: seguram os programas prontos.
 export function warmDrones(defs) {
-  return [...Object.entries(defs).map(([type, def]) => new DroneModel(type, def).root), new Beam(new THREE.Vector3(0, 0, -3), 0xffffff).mesh];
+  return [...Object.entries(defs).map(([type, def]) => new DroneModel(type, def).root), new Sight(0xffffff).mesh, new Bolt(new THREE.Vector3(0, 0, -3), 0xffffff).mesh, shadowBlob(1)];
 }
 
-// Feixe do disparo do drone até o jogador.
-export class Beam {
-  constructor(from, color) {
-    this.life = 0.16;
-    const to = new THREE.Vector3((Math.random() - 0.5) * 0.3, -0.35, 0);
-    const len = from.distanceTo(to);
-    this.mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, len, 6, 1, true),
-      new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+const UP = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3();
+let rod;
+const rodGeo = () => (rod ??= new THREE.CylinderGeometry(1, 1, 1, 6, 1, true));
+
+// Mira a laser do drone: aparece enquanto ele carrega e avisa de onde vem o tiro.
+export class Sight {
+  constructor(color) {
+    this.mesh = new THREE.Mesh(rodGeo(), glow(color, 0));
+    this.mesh.frustumCulled = false;
+  }
+
+  // k: 0..1 da carga
+  set(from, k, t) {
+    this.mesh.visible = k > 0;
+    if (!k) return;
+    way.set(0, -0.32, 0).sub(from);
+    const len = way.length() * Math.min(1, k * 4);
+    way.normalize();
+    this.mesh.scale.set(0.0022 + 0.002 * k, len, 0.0022 + 0.002 * k);
+    this.mesh.position.copy(from).addScaledVector(way, len / 2);
+    this.mesh.quaternion.setFromUnitVectors(UP, way);
+    // treme de leve no começo e firma antes do disparo, sem piscar
+    this.mesh.material.opacity = 0.22 + 0.5 * k + 0.08 * Math.sin(t / 45) * (1 - k);
+  }
+
+  dispose() { this.mesh.material.dispose(); this.mesh.removeFromParent(); }
+}
+
+const BOLT_SPEED = 8;
+// Tiro que viaja até o jogador, em vez de um raio instantâneo.
+export class Bolt {
+  constructor(from, color, onArrive) {
+    this.onArrive = onArrive;
+    this.from = from.clone();
+    this.to = new THREE.Vector3((Math.random() - 0.5) * 0.24, -0.16 - Math.random() * 0.1, 0);
+    this.T = this.from.distanceTo(this.to) / BOLT_SPEED;
+    this.age = 0;
+    this.dir = this.to.clone().sub(this.from).normalize();
+    this.mesh = new THREE.Group().add(
+      new THREE.Mesh(rodGeo(), glow(0xffffff, 0.95)),
+      new THREE.Mesh(rodGeo(), glow(color, 0.55)),
     );
-    this.mesh.position.copy(from).add(to).multiplyScalar(0.5);
-    this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+    this.mesh.children[0].scale.set(0.009, 0.24, 0.009);
+    this.mesh.children[1].scale.set(0.024, 0.36, 0.024);
+    this.mesh.quaternion.setFromUnitVectors(UP, this.dir);
+    this.mesh.position.copy(this.from);
   }
 
   update(dt) {
-    this.life -= dt;
-    this.mesh.material.opacity = Math.max(0, this.life / 0.16);
-    if (this.life > 0) return true;
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.mesh.removeFromParent();
+    this.age += dt;
+    this.mesh.position.copy(this.from).lerp(this.to, Math.min(0.92, this.age / this.T));
+    if (this.age < this.T) return true;
+    this.onArrive?.();
+    this.dispose();
     return false;
   }
+
+  dispose() { for (const m of this.mesh.children) m.material.dispose(); this.mesh.removeFromParent(); }
 }

@@ -111,6 +111,7 @@ export class ViewModel {
     this.reloadMs = 0;
     this.step = 0;
     this.walk = 0;
+    this.low = 0;
     this.lastR = null;
     this.empty = false;
     for (const s of [this.pitch, this.back, this.roll, this.yaw, this.swayX, this.swayY]) s.reset();
@@ -123,6 +124,11 @@ export class ViewModel {
 
   start() { this.reset(); window.addEventListener('devicemotion', this.onMotion); }
   stop() { window.removeEventListener('devicemotion', this.onMotion); }
+
+  // 0 = arma na mira, 1 = abaixada (a outra mão está com a granada)
+  lower(k) { this.low = k; }
+
+  shake(k) { this.pitch.kick(k * 1.4); this.roll.kick((Math.random() - 0.5) * k * 3); this.back.kick(k * 0.15); }
 
   setVisible(v) { this.root.visible = v && !!this.parts; }
 
@@ -211,15 +217,15 @@ export class ViewModel {
     }
 
     // olho na alça: a linha de mira da arma vai para o centro da tela; recarregando, sai dela
-    const ads = aimK * (1 - tilt) * (1 - draw), hip = 1 - ads, sway = 1 - ads * 0.75;
+    const ads = aimK * (1 - tilt) * (1 - draw) * (1 - this.low), hip = 1 - ads, sway = 1 - ads * 0.75;
     const { eye } = this.rig;
     this.root.position.set(
       base[0] * hip + eye[0] * ads + (Math.sin(this.walk) * bob + this.swayX.x * 0.10) * sway - tilt * 0.012,
-      base[1] * hip + eye[1] * ads + (breath - Math.abs(Math.cos(this.walk)) * bob + this.swayY.x * 0.08) * sway - draw * 0.20 + tilt * lift,
+      base[1] * hip + eye[1] * ads + (breath - Math.abs(Math.cos(this.walk)) * bob + this.swayY.x * 0.08) * sway - draw * 0.20 - this.low * 0.10 + tilt * lift,
       base[2] * hip + eye[2] * ads + this.back.x,
     );
     this.hinge.rotation.set(
-      aim[0] * hip + this.pitch.x * (1 - ads * 0.5) - draw * 0.9 + tilt * lean[0],
+      aim[0] * hip + this.pitch.x * (1 - ads * 0.5) - draw * 0.9 - this.low * 0.5 + tilt * lean[0],
       aim[1] * hip + (this.yaw.x - this.swayX.x * 0.5) * sway + tilt * lean[1],
       (this.roll.x * 0.5 - this.swayX.x * 0.35) * sway + tilt * lean[2],
     );

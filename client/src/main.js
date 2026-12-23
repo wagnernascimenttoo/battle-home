@@ -8,7 +8,7 @@ import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
 import { MatchView } from './match.js';
 import { Scanner } from './scanner.js';
-import { setHp, setAmmo, setPerf, kick } from './controls.js';
+import { setHp, setAmmo, setNades, setPerf, kick } from './controls.js';
 import { quality } from './quality.js';
 import { aim } from './aim.js';
 import { followPosture, releasePosture } from './posture.js';
@@ -32,7 +32,7 @@ const state = {
 };
 
 const hud = {
-  setHp, setAmmo, setPerf, info: $('hud-info'), feed: $('hud-feed'), banner: $('hud-banner'),
+  setHp, setAmmo, setNades, setPerf, info: $('hud-info'), feed: $('hud-feed'), banner: $('hud-banner'),
   dead: $('hud-dead'), deadText: $('dead-text'), deadCount: $('dead-count'), flashEl: $('flash'),
 };
 const match = new MatchView({ video, canvas: overlay, vision, net, ui: hud });
@@ -96,10 +96,10 @@ function requireName() {
 let view3d = null;
 function loadView3D() {
   view3d ??= (async () => {
-    const [{ Stage }, { ViewModel }] = await Promise.all([import('./gl/stage.js'), import('./gl/viewmodel.js')]);
+    const [{ Stage }, { ViewModel }, { Grenades }] = await Promise.all([import('./gl/stage.js'), import('./gl/viewmodel.js'), import('./grenades.js')]);
     const stage = new Stage($('stage'));
     const viewModel = new ViewModel(stage.view, { onReloadStep: sfx.reloadStep });
-    return { stage, viewModel };
+    return { stage, viewModel, Grenades };
   })().catch((e) => { view3d = null; throw e; });
   return view3d;
 }
@@ -133,6 +133,7 @@ async function startSolo(mode) {
   $('cam-loading').style.display = 'none';
   state.solo = game;
   $('hud-weapon').textContent = game.weapon.name;
+  $('btn-nade').hidden = false;
   game.start();
   if (!motion) game.banner('Sem giroscópio: arraste a tela para olhar em volta', 3500);
 }
@@ -154,6 +155,7 @@ async function createRoom(mode) {
   if (!n) return;
   unlockAudio();
   goFullscreen();
+  requestMotionPermission().catch(() => {}); // iPhone: só vale dentro de um toque
   try { await net.create(n, mode); } catch (e) { $('home-error').textContent = e.message; }
 }
 $('go-create-ffa').addEventListener('click', () => createRoom('ffa'));
@@ -166,6 +168,7 @@ $('go-join').addEventListener('click', async () => {
   if (code.length !== 4) { $('home-error').textContent = 'O código tem 4 letras.'; return; }
   unlockAudio();
   goFullscreen();
+  requestMotionPermission().catch(() => {});
   try { await net.join(code, n); } catch (e) { $('home-error').textContent = e.message; }
 });
 $('go-armory').addEventListener('click', () => { backTo = 'home'; show('armory'); });
@@ -197,6 +200,7 @@ net.on('event', (m) => {
   if (m.ev.type === 'end') showMatchResults(m.ev);
 });
 net.on('fireResult', (r) => match.onFireResult(r));
+net.on('grenadeResult', (r) => match.onGrenadeResult(r));
 
 // ---------------------------------------------------------------- sala
 document.querySelectorAll('#lobby-modes [data-mode]').forEach((b) =>
@@ -306,20 +310,56 @@ fireBtn.addEventListener('pointerup', release);
 fireBtn.addEventListener('pointercancel', release);
 $('btn-aim').addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  aim.toggle();
+  if (!thrower()?.held) aim.toggle();
 });
 $('btn-reload').addEventListener('click', () => {
   if (state.solo) state.solo.reload();
   else net.send({ t: 'reload' });
 });
-// teclado no desktop: espaço atira, R recarrega
+// granada: toque arremessa na hora; segurar mostra a linha, o dedo e o celular movem o ponto
+const nadeBtn = $('btn-nade'), nadeCancel = $('nade-cancel');
+const thrower = () => state.solo?.nades ?? match.nades;
+let nadeAt = null;
+const overCancel = (e) => {
+  const r = nadeCancel.getBoundingClientRect();
+  return Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width * 0.75;
+};
+nadeBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (nadeAt || state.solo?.scan || (!state.solo && !match.canThrow)) return;
+  if (!thrower()?.press(performance.now())) return;
+  release(); // solta o gatilho da rajada
+  aim.reset();
+  try { nadeBtn.setPointerCapture(e.pointerId); } catch { /* teclado */ }
+  nadeAt = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+nadeBtn.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== nadeAt?.id) return;
+  thrower()?.drag(e.clientX - nadeAt.x, e.clientY - nadeAt.y);
+  Object.assign(nadeAt, { x: e.clientX, y: e.clientY });
+  nadeCancel.classList.toggle('over', overCancel(e));
+});
+const nadeEnd = (e) => {
+  if (e.pointerId !== nadeAt?.id) return;
+  nadeAt = null;
+  nadeCancel.classList.remove('over');
+  if (e.type === 'pointercancel' || (e.clientX && overCancel(e))) thrower()?.cancel();
+  else thrower()?.release(performance.now());
+};
+nadeBtn.addEventListener('pointerup', nadeEnd);
+nadeBtn.addEventListener('pointercancel', nadeEnd);
+// teclado no desktop: espaço atira, R recarrega, G granada
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'cam' || e.repeat) return;
   if (e.code === 'Space') fireBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
-  if (e.code === 'KeyF') aim.toggle();
+  if (e.code === 'KeyF' && !thrower()?.held) aim.toggle();
   if (e.code === 'KeyR') $('btn-reload').click();
+  if (e.code === 'KeyG') nadeBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
 });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space') release(); });
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') release();
+  if (e.code === 'KeyG') nadeBtn.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+});
 
 // ---------------------------------------------------------------- teste de desempenho
 $('go-bench').addEventListener('click', async () => {
@@ -369,10 +409,10 @@ async function enterMatch() {
   if (state.camMode !== 'match') return;
   if (v) {
     v.viewModel.setVisible(true);
-    await v.stage.warm();
-    if (state.camMode !== 'match') return;
-  }
-  match.setView(v?.stage ?? null, v?.viewModel ?? null);
+    await match.setView(v);
+    if (state.camMode !== 'match') { match.stop(); return; }
+  } else await match.setView(null);
+  $('btn-nade').hidden = !v;
   match.start();
   match.toast('VALENDO!');
 }

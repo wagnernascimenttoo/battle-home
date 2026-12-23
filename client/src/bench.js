@@ -22,7 +22,7 @@ const STEPS = [
 export async function runBench({ video, overlay, stage, viewModel, models, onStep, alive }) {
   const g = overlay.getContext('2d');
   const group = new THREE.Group();
-  models.forEach((m, i) => { m.place((i - 1.5) * 9, 3.5 + i * 0.4); group.add(m.root); });
+  models.forEach((m, i) => { m.place((i - 1.5) * 9, 3.5 + i * 0.4); m.attach(group); });
   stage.world.add(group);
   viewModel.setVisible(true);
   viewModel.start();

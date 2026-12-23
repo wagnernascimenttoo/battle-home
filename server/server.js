@@ -123,6 +123,8 @@ function handleInRoom(ws, room, player, msg) {
       send(ws, { t: 'fireResult', seq: msg.seq, ...r });
       break;
     }
+    case 'grenade': room.throwGrenade(player.id, msg.id); break;
+    case 'boom': send(ws, { t: 'grenadeResult', id: msg.id, hits: room.explodeGrenade(player.id, msg.id, msg.hits) }); break;
     case 'leave':
       room.removePlayer(player.id);
       sockets.delete(player.id);

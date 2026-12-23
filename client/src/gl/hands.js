@@ -29,6 +29,8 @@ export async function pistolHands() {
   return { right: hand(g, 'right'), left: hand(g, 'left') };
 }
 
+export async function grenadeHand() { return hand(await load(pistolUrl), 'left'); }
+
 export async function rifleHands() {
   const [g, s] = await Promise.all([load(pistolUrl), load(supportUrl)]);
   return { right: hand(g, 'right'), left: hand(s, 'left') };
