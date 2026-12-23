@@ -17,13 +17,13 @@ export function drawBars(g, p, w, e, dpr) {
   }
 }
 
-export function drawHitmark(g, sw, sh, dpr, k, kill = false) {
+export function drawHitmark(g, at, dpr, k, kill = false) {
   if (k <= 0) return;
   g.save();
   g.globalAlpha = k;
   g.strokeStyle = kill ? '#ff3d3d' : '#ffffff';
   g.lineWidth = 3 * dpr;
-  const s = 18 * dpr, cx = sw / 2, cy = sh / 2;
+  const s = 18 * dpr, cx = at.x, cy = at.y;
   for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     g.beginPath(); g.moveTo(cx + dx * s * 0.5, cy + dy * s * 0.5); g.lineTo(cx + dx * s * 1.2, cy + dy * s * 1.2); g.stroke();
   }
@@ -79,8 +79,8 @@ export function drawHurtFrom(g, sw, sh, dpr, k, angle) {
   g.restore();
 }
 
-export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, bloom = 0, aimed = 0) {
-  const cx = sw / 2, cy = sh / 2;
+export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, bloom = 0, aimed = 0, at = { x: sw / 2, y: sh / 2 }) {
+  const cx = at.x, cy = at.y;
   const base = Math.max(14 * dpr, weapon.aimRadius * Math.min(sw, sh));
   const r = base * (1 + bloom * 0.7);
   g.save();

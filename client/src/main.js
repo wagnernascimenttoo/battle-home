@@ -8,9 +8,10 @@ import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
 import { MatchView } from './match.js';
 import { Scanner } from './scanner.js';
-import { setHp, setAmmo, setNades, setPerf, kick } from './controls.js';
+import { setHp, setAmmo, setNades, setPerf, kick, followFinger } from './controls.js';
 import { quality } from './quality.js';
 import { aim } from './aim.js';
+import { steer } from './steer.js';
 import { followPosture, releasePosture } from './posture.js';
 import { unlockAudio, flash, sfx } from './fx.js';
 
@@ -276,6 +277,7 @@ async function openCam(mode) {
 }
 
 function closeCam() {
+  release(true);
   state.solo?.stop();
   state.solo = null;
   match.stop();
@@ -292,22 +294,43 @@ $('cam-exit').addEventListener('click', () => {
   else show('lobby');
 });
 
-// gatilho: pointer events cobrem toque e mouse; segurar = automático na SMG
+// gatilho: segurar repete o tiro, e arrastar o mesmo dedo leva a mira pela tela
 const fireBtn = $('btn-fire');
+let fireAt = null; // { id, x, y, x0, y0 }: o dedo que está no gatilho
 fireBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (fireAt) return;
   try { fireBtn.setPointerCapture(e.pointerId); } catch { /* disparo pelo teclado */ }
   kick();
+  if (!state.solo?.scan && !thrower()?.held) {
+    fireAt = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+    steer.grab();
+  }
   if (state.solo) {
     state.solo.fire();
     // as armas 3D já têm o clarão do cano; as outras piscam a tela
     if (!profile.settings.reduceFlashes && !state.solo.weapon.viewModel) flash(hud.flashEl);
-    if (state.solo.weapon.auto) state.soloAuto = setInterval(() => state.solo?.fire(), 30);
+    clearInterval(state.soloAuto);
+    state.soloAuto = setInterval(() => state.solo?.fire(true), 30);
   } else match.pressTrigger(true);
 });
-const release = () => { clearInterval(state.soloAuto); match.pressTrigger(false); };
-fireBtn.addEventListener('pointerup', release);
-fireBtn.addEventListener('pointercancel', release);
+fireBtn.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== fireAt?.id) return;
+  steer.drag(e.clientX - fireAt.x, e.clientY - fireAt.y, overlay.clientWidth, overlay.clientHeight, profile.settings.fireDrag / 100);
+  Object.assign(fireAt, { x: e.clientX, y: e.clientY });
+  if (steer.held) followFinger(e.clientX - fireAt.x0, e.clientY - fireAt.y0);
+});
+// centre: a mira volta na hora, em vez de esperar o próximo toque
+const release = (centre = false) => {
+  clearInterval(state.soloAuto);
+  match.pressTrigger(false);
+  fireAt = null;
+  steer.drop(performance.now(), centre);
+  followFinger(0, 0);
+};
+const fireEnd = (e) => { if (!fireAt || e.pointerId === fireAt.id) release(); };
+fireBtn.addEventListener('pointerup', fireEnd);
+fireBtn.addEventListener('pointercancel', fireEnd);
 $('btn-aim').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!thrower()?.held) aim.toggle();
@@ -328,7 +351,7 @@ nadeBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (nadeAt || state.solo?.scan || (!state.solo && !match.canThrow)) return;
   if (!thrower()?.press(performance.now())) return;
-  release(); // solta o gatilho da rajada
+  release(true); // solta o gatilho da rajada
   aim.reset();
   try { nadeBtn.setPointerCapture(e.pointerId); } catch { /* teclado */ }
   nadeAt = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -499,11 +522,13 @@ function renderSettings() {
     else el.value = profile.settings[k] ?? 'auto';
   });
   $('fov-val').textContent = profile.settings.fov;
+  $('drag-val').textContent = profile.settings.fireDrag;
 }
 document.querySelectorAll('[data-setting]').forEach((el) => el.addEventListener('input', () => {
   const k = el.dataset.setting;
   profile.settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
   $('fov-val').textContent = profile.settings.fov;
+  $('drag-val').textContent = profile.settings.fireDrag;
   save();
 }));
 
@@ -519,4 +544,4 @@ else if (net.session) { show('home'); net.resume(); }
 else show('home');
 
 // Ganchos de diagnóstico (usados pelos testes automatizados e pelo console)
-window.__bh = { net, state, vision, match, profile, quality, scanner, aim };
+window.__bh = { net, state, vision, match, profile, quality, scanner, aim, steer };

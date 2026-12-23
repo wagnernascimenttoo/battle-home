@@ -17,6 +17,8 @@ export async function buildWeapon(id, skin) {
   return { ...parts, skin };
 }
 
+// quanto da virada a mão acompanha na cintura; para cima quase nada, senão a arma tampa o alvo
+const HIP_ORBIT = { yaw: 0.4, pitch: 0.1 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
 // sobe de a até b, fica, e desce de c até d
@@ -180,7 +182,8 @@ export class ViewModel {
     this.lastR = R ? [...R] : null;
   }
 
-  update(dt, t, R = null, aimK = 0) {
+  // turn: { yaw, pitch } até a mira, quando o dedo a tirou do centro
+  update(dt, t, R = null, aimK = 0, turn = null) {
     if (!this.parts) return;
     if (this.drawAt < 0) this.drawAt = t;
     this.followTurn(R, dt);
@@ -229,6 +232,15 @@ export class ViewModel {
       aim[1] * hip + (this.yaw.x - this.swayX.x * 0.5) * sway + tilt * lean[1],
       (this.roll.x * 0.5 - this.swayX.x * 0.35) * sway + tilt * lean[2],
     );
+
+    // mira fora do centro: pela alça, a arma gira em volta do olho e a linha de mira cai nela;
+    // na cintura, o cano vira para lá e a mão acompanha só em parte
+    const { yaw = 0, pitch = 0 } = turn ?? {};
+    const orbitX = HIP_ORBIT.pitch * hip + ads, orbitY = HIP_ORBIT.yaw * hip + ads;
+    this.root.rotation.set(pitch * orbitX, yaw * orbitY, 0, 'YXZ');
+    this.root.position.applyQuaternion(this.root.quaternion);
+    this.hinge.rotation.x += pitch * (1 - orbitX);
+    this.hinge.rotation.y += yaw * (1 - orbitY);
 
     // ferrolho: recua em ~35 ms, volta em ~70 ms; trava aberto no último tiro
     let travel = since < 35 ? since / 35 : 1 - ease((since - 35) / 70);

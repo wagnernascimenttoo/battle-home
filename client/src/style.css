@@ -127,6 +127,8 @@ table.bench th, table.bench td { padding: 6px 4px; font-variant-numeric: tabular
 .fire .burst { fill: #c9cdd3; }
 .fire.kick .burst { animation: burst 140ms ease-out; }
 @keyframes burst { from { fill: #ffd23f; } to { fill: #c9cdd3; } }
+.fire svg { transition: transform 140ms ease-out; }
+.fire.steering svg { transition: none; }
 .fire:active .cap { transform: scale(0.93); }
 .fire.kick .cap { animation: kick 140ms ease-out; }
 .fire.low .ring { stroke: var(--warn); }

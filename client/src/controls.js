@@ -52,6 +52,14 @@ export function setPerf(detail) {
   if (on) setText(el.perf, `${quality.fps} fps · qualidade ${5 - quality.level}/5 · ${detail()}`);
 }
 
+// O botão acompanha o dedo que mira, só no desenho: a área de toque não sai do lugar.
+const FOLLOW = 20;
+export function followFinger(dx, dy) {
+  const d = Math.hypot(dx, dy), k = d > FOLLOW ? FOLLOW / d : 1;
+  el.fire.classList.toggle('steering', d > 0);
+  el.fire.firstElementChild.style.transform = d ? `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)` : '';
+}
+
 // Resposta imediata ao toque, sem esperar o jogo: anima só transform e opacity.
 export function kick() {
   el.fire.classList.remove('kick');

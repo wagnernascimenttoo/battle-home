@@ -129,7 +129,7 @@
             </g>
           </svg>
         </button>
-        <button class="gbtn fire" id="btn-fire" aria-label="Atirar">
+        <button class="gbtn fire" id="btn-fire" aria-label="Atirar: segure para repetir o tiro, arraste para mover a mira">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle class="disc" cx="50" cy="50" r="49" />
             <circle class="track" cx="50" cy="50" r="46" /><circle class="ring" id="fire-left" cx="50" cy="50" r="46" />
@@ -279,6 +279,8 @@
         <button class="btn" id="go-bench">Testar desempenho (25 segundos)</button>
         <label class="sub">Campo de visão da câmera (solo): <span id="fov-val"></span>°</label>
         <input type="range" min="40" max="90" data-setting="fov" />
+        <label class="sub">Mover a mira segurando o tiro: <span id="drag-val"></span>% (0 desliga)</label>
+        <input type="range" min="0" max="200" step="10" data-setting="fireDrag" />
         <button class="btn ghost" data-back>Voltar</button>
       </div>
     </section>

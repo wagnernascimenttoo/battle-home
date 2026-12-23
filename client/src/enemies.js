@@ -160,7 +160,7 @@ export class Drone {
   aim(view, tol) {
     const p = view.project(this.pos);
     if (!p) return null;
-    const cx = view.sw / 2, cy = view.sh / 2;
+    const { cx, cy } = view;
     const eye = view.project(this.model.eyeWorld(tmp));
     const crit = !!eye && Math.hypot(eye.x - cx, eye.y - cy) <= (0.13 * this.def.size / this.dist) * view.f;
     return { gap: Math.hypot(p.x - cx, p.y - cy) - (this.def.size * 0.5 / this.dist) * view.f - tol, crit };
@@ -378,7 +378,7 @@ export class Zombie {
 
   aim(view, tol) {
     const s = this.def.scale, m = this.model;
-    const cx = view.sw / 2, cy = view.sh / 2;
+    const { cx, cy } = view;
     m.bone('head', this.head).y += 0.09 * s;
     if (this.head.y < FLOOR_Y) return null; // ainda enterrado
     const h = view.project(this.head);

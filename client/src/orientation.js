@@ -155,16 +155,16 @@ export class Orientation {
     this._noRate = 0;
     this.noGyro = false;
     this._drag = null;
-    this._onDown = (e) => { if (this.source !== 'gyro' && e.target === this.target) this._drag = { x: e.clientX, y: e.clientY }; };
+    this._onDown = (e) => { if (this.source !== 'gyro' && e.target === this.target) this._drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; };
     this._onMove = (e) => {
-      if (!this._drag || this.source === 'gyro') return;
+      if (e.pointerId !== this._drag?.id || this.source === 'gyro') return;
       const dx = e.clientX - this._drag.x, dy = e.clientY - this._drag.y;
-      this._drag = { x: e.clientX, y: e.clientY };
+      Object.assign(this._drag, { x: e.clientX, y: e.clientY });
       if (this.source === 'visual') { this.nudge(dx); return; }
       this.alpha = (this.alpha - dx * 0.25 + 360) % 360;
       this.beta = Math.max(20, Math.min(160, this.beta - dy * 0.25));
     };
-    this._onUp = () => { this._drag = null; };
+    this._onUp = (e) => { if (e.pointerId === this._drag?.id) this._drag = null; };
   }
 
   useVisual() { this.noGyro = true; this.source = 'visual'; }

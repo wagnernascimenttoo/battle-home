@@ -7,6 +7,7 @@ import { BlastArea, Shockwave, ThrowLine, buildGrenade, explosion } from './gl/g
 import { grenadeHand } from './gl/hands.js';
 import { FLOOR_Y } from './gl/stage.js';
 import { profile } from './profile.js';
+import { steer } from './steer.js';
 import { sfx, vibrate } from './fx.js';
 
 const HOLD_MS = 170;        // abaixo disso é toque rápido: nem mostra a linha
@@ -128,7 +129,7 @@ export class Grenades {
 
   // O que está sob a mira, para o medidor de distância: alvo, pessoa ou chão.
   range() {
-    const dir = this.stage.camera.getWorldDirection(this.dir);
+    const dir = steer.ray(this.stage.camera, this.dir);
     const hit = nearestToAim(dir, this.targets(), 2)?.target;
     if (hit) return { m: Math.hypot(hit.point.x, hit.air ? hit.point.y : 0, hit.point.z), key: hit.ref ?? 'person', kind: hit.kind ?? 'target' };
     if (dir.y > -0.09) return null; // quase no horizonte: o chão fica longe demais para medir
