@@ -147,7 +147,7 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 - O modo solo usa só rotação (3DOF): andar pela sala não aproxima nem afasta os inimigos, e zumbis atravessam paredes e móveis (o Safari do iPhone não tem WebXR).
 - **A granada contra pessoas usa distância estimada.** Só atinge quem a câmera de quem jogou viu no último segundo antes da explosão, e não sabe se há parede no meio.
 - As moedas ficam salvas no aparelho. Para loja ou compras de verdade, precisam ir para o servidor, com contas.
-- O desempenho em celulares reais ainda não foi medido. Ligue **Ajustes > Mostrar quadros por segundo** para ver.
+- Primeira leitura no Galaxy A14 4G: 24 quadros por segundo no modo zumbi. **Ajustes > Testar desempenho** mede quanto cada parte do jogo custa no aparelho.
 - Sem giroscópio, a mira perde precisão diante de parede lisa, no escuro ou andando muito: ela depende do que a câmera vê.
 
 ## Próximos passos

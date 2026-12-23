@@ -100,7 +100,7 @@ export class SoloGame {
     this.vm?.setVisible(true);
     await this.nades.load();
     const nade = this.nades.warm();
-    await this.stage.warm([...(warmed.has(this.mode) ? [] : [...this.kind.warm(), new ArenaMesh().root]), ...nade.world], [...(this.vm ? [this.vm.parts.casing.clone()] : []), ...nade.view]);
+    await this.stage.warm([...(warmed.has(this.mode) ? [] : [...this.kind.warm(), new ArenaMesh().root]), ...nade.world], [...(this.vm?.parts.casing ? [this.vm.parts.casing.clone()] : []), ...nade.view]);
     warmed.add(this.mode);
     this.vm?.setVisible(false);
   }
@@ -190,6 +190,12 @@ export class SoloGame {
   release(e) { this.turns.delete(e); }
 
   get wide() { return this.canvas.width > this.canvas.height; }
+
+  // Lado de onde vem o som: -1 esquerda, 1 direita.
+  pan(pos) {
+    const p = tmp.copy(pos).applyMatrix4(this.stage.camera.matrixWorldInverse);
+    return (p.x / (Math.hypot(p.x, p.z) || 1)) * 0.8;
+  }
 
   // A mira está sobre este ponto? (raio em metros)
   aimedAt(pos, radius) {
@@ -317,7 +323,8 @@ export class SoloGame {
     if (t - this.redT > 500) this.redT = t;
     this.hurtFrom = from.clone();
     this.claws = melee && { side: melee.claw, heavy: melee.heavy, tilt: Math.random() * 0.4 - 0.2 };
-    if (melee) sfx.claw(); else sfx.hurt();
+    if (melee) sfx.claw(); else sfx.burn();
+    sfx.pain();
     vibrate(melee ? [90, 30, 50] : 60);
     this.jolt(melee ? (melee.heavy ? 16 : 10) : 4);
   }
@@ -357,7 +364,6 @@ export class SoloGame {
   loop(t) {
     if (!this.running) return;
     this._raf = requestAnimationFrame((tt) => this.loop(tt));
-    if (quality.skip(t)) return;
     quality.tick(t);
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
     this.last = t;

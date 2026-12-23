@@ -24,7 +24,11 @@ function serveStatic(req, res) {
   if (url.pathname === '/healthz') { res.writeHead(200); res.end('ok'); return; }
   let file = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
   if (!file.startsWith(DIST)) { res.writeHead(403); res.end(); return; }
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  const missing = !fs.existsSync(file) || fs.statSync(file).isDirectory();
+  // Arquivo que não existe é 404, nunca a página inicial: durante uma publicação, o aparelho
+  // guardaria esse HTML no lugar do som ou do modelo 3D, e a arma ficaria quebrada até limpar o cache.
+  if (missing && path.extname(file)) { res.writeHead(404, { 'Cache-Control': 'no-store' }); res.end(); return; }
+  if (missing) file = path.join(DIST, 'index.html');
   if (!fs.existsSync(file)) { res.writeHead(503); res.end('Rode "npm run build" primeiro.'); return; }
   const ext = path.extname(file);
   res.writeHead(200, {

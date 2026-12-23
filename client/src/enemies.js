@@ -248,15 +248,22 @@ export class Zombie {
     game.stage.world.add(this.hole.mesh);
     game.holes.push(this.hole);
     sfx.dig();
+    this.voice('rise', 0.6);
   }
 
   get threat() { return this.state === 'windup' || this.state === 'strike' || this.dist < 1.7; }
+  // Cada zumbi tem a própria voz: o chefe é mais grave, e o som vem do lado em que ele está.
+  voice(kind, vol = 1) {
+    this.pitch ??= this.def.boss ? 0.68 : rand(0.88, 1.12);
+    sfx.zombie(kind, { pitch: this.pitch, vol, pan: this.game.pan(this.model.root.position) });
+  }
+
   get back() { return this.game.wide ? WIDE : 0; }
   get pace() { return this.def.speed * this.game.pace; }
 
   update(dt, t) {
     this[this.state](dt, t);
-    if (t >= this.groanAt) { this.groanAt = t + rand(4000, 10000); sfx.groan(this.def.boss ? 0.6 : rand(0.8, 1.2), 1 / Math.max(1, this.dist / 2.5)); }
+    if (t >= this.groanAt) { this.groanAt = t + rand(4000, 10000); this.voice('idle', 0.7 / Math.max(1, this.dist / 2)); }
     this.model.place(this.az, this.dist, { sink: this.sink, yaw: this.yaw });
     this.model.update(dt, { visible: this.game.inView(this.model.root.position, 1.6 * this.def.scale), far: this.dist > 4 });
   }
@@ -330,7 +337,7 @@ export class Zombie {
     this.since = t;
     this.from = this.dist;
     Object.assign(this.model.want, { arms: 0.15, lean: -0.12, tilt: 0.4 });
-    sfx.groan(this.def.boss ? 0.7 : 1.3, 1);
+    this.voice('attack');
   }
 
   windup(dt, t) {
@@ -415,7 +422,7 @@ export class Zombie {
     // morto a meio caminho do buraco: afunda de volta em vez de cair em pé dentro dele
     this.buried = this.sink > 0.5;
     if (!this.buried) { this.sink = 0; this.model.place(this.az, this.dist, { yaw: this.yaw }); this.model.play('Queda', { once: true, speed: 1.35, fade: 0.08 }); sfx.thud(); }
-    sfx.groan(0.55);
+    this.voice('death');
   }
 
   fall(dt) {

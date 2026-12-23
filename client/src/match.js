@@ -269,7 +269,8 @@ export class MatchView {
     const me = this.meId;
     if (ev.type === 'hit' && ev.targetId === me) {
       this.hurtT = performance.now();
-      sfx.hurt();
+      sfx.burn();
+      sfx.pain();
       vibrate(80);
       this.toast(`Atingido por ${this.name(ev.shooterId)} (-${ev.damage})`);
     }
@@ -297,7 +298,6 @@ export class MatchView {
   loop(t) {
     if (!this.running) return;
     this._raf = requestAnimationFrame((tt) => this.loop(tt));
-    if (quality.skip(t)) return;
     quality.tick(t);
     if (this.triggerHeld && this.weapon.auto) this.tryFire();
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));

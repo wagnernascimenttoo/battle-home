@@ -1,5 +1,5 @@
 // Service worker: cache do app (offline após a primeira visita). WebSocket não passa por aqui.
-const CACHE = 'bh-v3';
+const CACHE = 'bh-v4';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'];
 // A IA (19 MB) entra no cache no primeiro uso: baixá-la aqui disputava rede e processador
 // com a primeira partida solo, que nem usa a IA.
@@ -19,7 +19,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+    // página HTML no lugar de um arquivo = resposta errada do servidor: usar, mas nunca guardar
+    if (res.ok && !res.headers.get('content-type')?.startsWith('text/html')) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return res;
   })));
 });

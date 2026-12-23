@@ -54,10 +54,12 @@
           <input id="code" class="field code" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" />
           <button class="btn" id="go-join">Entrar</button>
         </div>
-        <div class="row">
-          <button class="btn ghost" id="go-armory">Arsenal</button>
-          <button class="btn ghost" id="go-settings">Ajustes</button>
-        </div>
+        <button class="btn gun-card" id="go-armory">
+          <img id="home-gun" alt="" width="240" height="120" />
+          <span><small>Sua arma</small><b id="home-gun-name"></b></span>
+          <em>Arsenal</em>
+        </button>
+        <button class="btn ghost" id="go-settings">Ajustes</button>
         <p class="error" id="home-error"></p>
         </div>
       </div>
@@ -243,6 +245,16 @@
       </div>
     </section>
 
+    <!-- Teste de desempenho -->
+    <section class="screen" data-screen="bench">
+      <div class="panel">
+        <h2>Resultado do teste</h2>
+        <p class="sub" id="bench-info"></p>
+        <table class="score bench"><thead><tr><th>Ligado</th><th>FPS</th><th>Pior ms</th><th>Jogo ms</th><th>Sensor/s</th></tr></thead><tbody id="bench-rows"></tbody></table>
+        <button class="btn ghost" data-back>Voltar</button>
+      </div>
+    </section>
+
     <!-- Ajustes -->
     <section class="screen" data-screen="settings">
       <div class="panel">
@@ -258,6 +270,13 @@
           <option value="low">Leve: mais fluido</option>
           <option value="high">Alto: mais bonito</option>
         </select>
+        <label class="sub">Posição da tela no jogo</label>
+        <select class="field" data-setting="screen">
+          <option value="auto">Automática: segue o celular</option>
+          <option value="landscape">Sempre deitada</option>
+          <option value="portrait">Sempre em pé</option>
+        </select>
+        <button class="btn" id="go-bench">Testar desempenho (25 segundos)</button>
         <label class="sub">Campo de visão da câmera (solo): <span id="fov-val"></span>°</label>
         <input type="range" min="40" max="90" data-setting="fov" />
         <button class="btn ghost" data-back>Voltar</button>

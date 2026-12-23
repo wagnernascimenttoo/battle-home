@@ -10,6 +10,7 @@ export const WEAPONS = {
     damage: 25, fireIntervalMs: 300, magazine: 12, reloadMs: 1200,
     aimRadius: 0.06, // fração do lado menor da tela tolerada em torno da mira
     price: 0,
+    viewModel: true,
   },
   deagle: {
     id: 'deagle', name: 'Desert Eagle', category: 'Pistola pesada',
@@ -25,16 +26,19 @@ export const WEAPONS = {
     id: 'smg', name: 'Enxame S30', category: 'Submetralhadora',
     damage: 12, fireIntervalMs: 100, magazine: 30, reloadMs: 1800,
     aimRadius: 0.08, price: 400, auto: true,
+    viewModel: true,
   },
   rifle: {
     id: 'rifle', name: 'Lança R7', category: 'Fuzil',
     damage: 34, fireIntervalMs: 220, magazine: 20, reloadMs: 2200,
     aimRadius: 0.04, price: 900,
+    viewModel: true,
   },
   shotgun: {
     id: 'shotgun', name: 'Trovão X2', category: 'Escopeta',
     damage: 60, fireIntervalMs: 850, magazine: 6, reloadMs: 2600,
     aimRadius: 0.14, price: 700,
+    viewModel: true,
   },
 };
 

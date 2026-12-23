@@ -2,6 +2,7 @@ import './style.css';
 import { WEAPONS, MODES } from '@shared/rules.js';
 import { profile, save, addCoins, equip, equippedSkin } from './profile.js';
 import { renderArmory, leaveArmory } from './armory.js';
+import { weaponImage } from './weapon-images.js';
 import { Net } from './net.js';
 import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
@@ -10,6 +11,7 @@ import { Scanner } from './scanner.js';
 import { setHp, setAmmo, setNades, setPerf, kick } from './controls.js';
 import { quality } from './quality.js';
 import { aim } from './aim.js';
+import { followPosture, releasePosture } from './posture.js';
 import { unlockAudio, flash, sfx } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,9 +63,20 @@ $('safety-ok').addEventListener('click', () => {
   show('home');
 });
 
+// ---------------------------------------------------------------- versão nova no ar
+// O app aberto pede partes da versão antiga, que já não existem: recarrega uma vez.
+window.addEventListener('vite:preloadError', (e) => {
+  if (sessionStorage.getItem('bh.reloaded') || state.room) return;
+  sessionStorage.setItem('bh.reloaded', '1');
+  e.preventDefault();
+  location.reload();
+});
+
 // ---------------------------------------------------------------- início
 function renderHome() {
   $('home-coins').textContent = profile.coins;
+  $('home-gun').src = weaponImage(profile.equipped, equippedSkin(profile.equipped));
+  $('home-gun-name').textContent = WEAPONS[profile.equipped].name;
   $('name').value = profile.name;
   $('home-error').textContent = '';
 }
@@ -236,9 +249,10 @@ function renderLobby() {
 // Tela cheia no celular: some a barra do navegador, que na horizontal come um quinto da altura.
 function goFullscreen() {
   if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement) return;
-  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(followPosture).catch(() => {});
 }
 function leaveFullscreen() {
+  releasePosture();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
@@ -253,7 +267,7 @@ async function openCam(mode) {
   hud.dead.classList.remove('show');
   try {
     await startCamera(video, mode === 'scan' ? state.facing : 'environment');
-    if (mode !== 'solo') await vision.init((s) => { $('cam-loading').textContent = s; });
+    if (mode === 'match' || mode === 'scan') await vision.init((s) => { $('cam-loading').textContent = s; });
     $('cam-loading').style.display = 'none';
   } catch (e) {
     $('cam-loading').textContent = `Erro: ${e.message}. Permita o acesso à câmera e use HTTPS.`;
@@ -273,7 +287,7 @@ function closeCam() {
 $('cam-exit').addEventListener('click', () => {
   const mode = state.camMode;
   closeCam();
-  if (mode === 'solo') show('home');
+  if (mode === 'solo' || mode === 'bench') show('home');
   else if (mode === 'match') { net.leave(); state.room = null; show('home'); }
   else show('lobby');
 });
@@ -347,6 +361,38 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyG') nadeBtn.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
 });
 
+// ---------------------------------------------------------------- teste de desempenho
+$('go-bench').addEventListener('click', async () => {
+  goFullscreen();
+  const loading = $('cam-loading'), alive = () => state.camMode === 'bench';
+  let rows, info;
+  try {
+    await openCam('bench');
+    loading.style.display = '';
+    loading.textContent = 'Preparando o teste…';
+    const [{ runBench, deviceInfo }, view, zombies] = await Promise.all([
+      import('./bench.js'), loadView3D().then((v) => equipView(v, 'm4')), import('./gl/zombies.js'),
+    ]);
+    await zombies.loadZombies();
+    if (!alive()) return;
+    const models = ['mulher', 'terno', 'magro', 'mulher'].map((model) => new zombies.ZombieModel({ model, scale: 1 }));
+    loading.style.display = 'none';
+    info = deviceInfo(view.stage);
+    rows = await runBench({
+      video, overlay, stage: view.stage, viewModel: view.viewModel, models, alive,
+      onStep: (i, n, name) => { hud.banner.textContent = `Teste ${i + 1} de ${n}: ${name}`; hud.banner.classList.add('show'); },
+    });
+  } catch (e) {
+    if (alive()) { loading.style.display = ''; loading.textContent = `Erro: ${e.message}`; }
+    return;
+  } finally { hud.banner.classList.remove('show'); }
+  if (!rows) return;
+  closeCam();
+  $('bench-info').textContent = info;
+  $('bench-rows').innerHTML = rows.map((r) => `<tr><td>${r.name}</td><td><b>${r.fps}</b></td><td>${r.slow}</td><td>${r.js}</td><td>${r.flow ?? '-'}</td></tr>`).join('');
+  show('bench');
+});
+
 // ---------------------------------------------------------------- partida
 async function enterMatch() {
   if (state.camMode) closeCam();
@@ -355,7 +401,11 @@ async function enterMatch() {
   $('hud-weapon').textContent = WEAPONS[me?.weapon]?.name ?? '';
   match.setRoom(state.room, state.meId);
   // sem WebGL a partida continua, só sem a arma na tela
-  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch(() => null);
+  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch((e) => {
+    console.error('arma 3D', e);
+    match.toast('A arma 3D não carregou. Feche e abra o jogo de novo.');
+    return null;
+  });
   if (state.camMode !== 'match') return;
   if (v) {
     v.viewModel.setVisible(true);
