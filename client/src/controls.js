@@ -1,9 +1,10 @@
 // HUD fixo do jogo: vida, munição e os botões de atirar e recarregar.
+import { aim } from './aim.js';
 import { quality, setText } from './quality.js';
 import { profile } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
-const el = { hp: $('hud-hp'), bar: $('hud-hpbar'), ammo: $('hud-ammo'), mag: $('hud-mag'), fire: $('btn-fire'), reload: $('btn-reload'), perf: $('hud-perf'), left: $('fire-left') };
+const el = { hp: $('hud-hp'), bar: $('hud-hpbar'), ammo: $('hud-ammo'), mag: $('hud-mag'), fire: $('btn-fire'), aim: $('btn-aim'), reload: $('btn-reload'), perf: $('hud-perf'), left: $('fire-left') };
 const ARC = 2 * Math.PI * 46; // perímetro do anel do botão de atirar (viewBox 100)
 
 const shown = {};
@@ -18,6 +19,7 @@ export function setHp(hp) {
 
 // reloadMs > 0 enquanto recarrega: o anel do botão leva exatamente esse tempo para fechar.
 export function setAmmo(ammo, magazine, reloadMs) {
+  if (changed('aim', aim.on)) { el.aim.classList.toggle('on', aim.on); el.aim.setAttribute('aria-pressed', aim.on); }
   if (changed('ammo', ammo) | changed('mag', magazine)) {
     setText(el.ammo, String(ammo));
     setText(el.mag, `/${magazine}`);

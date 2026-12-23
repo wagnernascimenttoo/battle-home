@@ -101,17 +101,20 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 /* botões de jogo */
 .gbtn { position: absolute; padding: 0; border: 0; background: none; border-radius: 50%; touch-action: none; cursor: pointer; }
 .gbtn svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
-.gbtn .disc { fill: rgba(6,9,16,0.5); }
-.gbtn .track { fill: none; stroke: rgba(255,255,255,0.24); stroke-width: 4; }
-.gbtn .ring { fill: none; stroke: #fff; stroke-width: 4; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.gbtn .disc { fill: rgba(12,13,16,0.62); }
+.gbtn .face { fill: rgba(92,96,102,0.55); stroke: rgba(214,218,224,0.8); stroke-width: 2.5; }
+.gbtn .track { fill: none; stroke: rgba(190,195,202,0.42); stroke-width: 5; }
+.gbtn .ring { fill: none; stroke: #fff; stroke-width: 5; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .gbtn .solid { fill: #fff; }
 .gbtn .line { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
 .gbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 
 .fire { width: 112px; height: 112px; right: calc(var(--r) + 4px); bottom: calc(var(--b) + 4px); }
 .fire .cap { transform-origin: 50% 50%; }
-.fire .shine { fill: none; stroke: rgba(255,255,255,0.35); stroke-width: 2.5; stroke-linecap: round; }
-.fire .solid { fill: #fff6ec; }
+.fire .face { fill: rgba(30,31,35,0.82); }
+.fire .burst { fill: #c9cdd3; }
+.fire.kick .burst { animation: burst 140ms ease-out; }
+@keyframes burst { from { fill: #ffd23f; } to { fill: #c9cdd3; } }
 .fire:active .cap { transform: scale(0.93); }
 .fire.kick .cap { animation: kick 140ms ease-out; }
 .fire.low .ring { stroke: var(--warn); }
@@ -119,6 +122,11 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 @keyframes kick { 0% { transform: scale(0.84); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
 .reload { width: 72px; height: 72px; right: calc(var(--r) + 24px); bottom: calc(var(--b) + 132px); }
+.sight { width: 68px; height: 68px; right: calc(var(--r) + 114px); bottom: calc(var(--b) + 90px); }
+.sight .cut { stroke-linecap: butt; }
+.sight.on .face { fill: rgba(25,227,177,0.9); }
+.sight.on .line { stroke: #04120d; }
+.sight.on .solid { fill: #04120d; }
 .reload .ring { stroke: var(--acc); stroke-width: 6; stroke-dasharray: 0 100; opacity: 0; }
 .reload:active .glyph { opacity: 0.6; }
 .reload.low:not(.busy) .disc { fill: rgba(150,88,0,0.85); }
@@ -175,6 +183,7 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
   .status { max-width: 300px; }
   .fire { width: 104px; height: 104px; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 26px); }
   .reload { width: 62px; height: 62px; right: calc(var(--r) + 122px); bottom: var(--b); }
+  .sight { width: 66px; height: 66px; right: calc(var(--r) + 117px); bottom: calc(var(--b) + 85px); }
   .ammo b { font-size: 40px; }
   .banner { top: 25%; font-size: 17px; max-width: 56%; }
   .feed { top: var(--t); }

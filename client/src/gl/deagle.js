@@ -9,7 +9,7 @@ const PAINT = { back: 0.02, length: 0.30, y: -0.01 };
 
 // Como a arma se comporta em primeira pessoa (ver viewmodel.js)
 const RIG = {
-  base: [0.012, -0.108, -0.37], aim: [0.085, 0.045], pivot: [0, -0.085, 0.02],
+  base: [0.012, -0.108, -0.37], aim: [0.085, 0.045], pivot: [0, -0.085, 0.02], eye: [0, -0.0270, -0.30],
   kick: { pitch: 4.6, back: 1.35, roll: 1.8, yaw: 1.1 },
   slideTravel: 0.046, eject: [0.016, 0.012, -0.08], flash: 0.13, casing: 1, locksOpen: true,
   tilt: [0.22, 0.28, -0.42], raise: 0.06, magDrop: [0, -0.22, 0.045],

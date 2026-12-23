@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { WEAPONS } from '@shared/rules.js';
 import { Orientation, dirFromAngles, offscreenAngle, screenFov } from './orientation.js';
 import { FrameSensor } from './frames.js';
+import { aim } from './aim.js';
 import { quality, fitCanvas, setText } from './quality.js';
 import { DamageNumbers } from './damage.js';
 import { DRONES, ZOMBIES, droneWave, zombieWave, waveHp, isBossWave, damageFor, segmentDistance } from './waves.js';
@@ -281,6 +282,7 @@ export class SoloGame {
     this.sensor.stop();
     this.vm?.stop();
     this.vm?.setVisible(false);
+    aim.clear(this.video);
     this.reset();
     this.stage.clear();
   }
@@ -441,11 +443,12 @@ export class SoloGame {
     this.last = t;
     const R = this.ori.matrix();
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    this.stage.setFov(screenFov(profile.settings.fov, w, h, this.video.videoWidth, this.video.videoHeight));
+    aim.update(dt, this.weapon, this.video);
+    this.stage.setFov(screenFov(profile.settings.fov, w, h, this.video.videoWidth, this.video.videoHeight, aim.zoom));
     this.stage.setOrientation(R);
     this.update(dt, t);
     if (!this.running) return;
-    this.vm?.update(dt, t, R);
+    this.vm?.update(dt, t, R, aim.k);
     this.stage.render(dt);
     this.draw(t, R);
   }
@@ -462,7 +465,7 @@ export class SoloGame {
       const a = view.project(e.anchor(tmp));
       if (a) drawBars(g, a, (e.def.boss ? 0.9 : 0.45) / e.dist * view.f, e, dpr);
     }
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.lastShot < 60, null, this.bloom);
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.lastShot < 60, null, this.bloom, aim.k);
     drawHitmark(g, sw, sh, dpr, 1 - (t - (this.hitmarkT ?? -1e9)) / 250, this.hitmarkKill);
     this.numbers.draw(g, t, dpr);
     drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 400);

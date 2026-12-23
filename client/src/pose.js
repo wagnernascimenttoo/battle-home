@@ -110,9 +110,9 @@ function inQuad(x, y, q) {
 }
 
 // Mapeia coordenadas normalizadas do vídeo para a tela, considerando object-fit: cover.
-export function coverTransform(video, sw, sh, mirror = false) {
+export function coverTransform(video, sw, sh, mirror = false, zoom = 1) {
   const vw = video.videoWidth || sw, vh = video.videoHeight || sh;
-  const scale = Math.max(sw / vw, sh / vh);
+  const scale = Math.max(sw / vw, sh / vh) * zoom;
   const dw = vw * scale, dh = vh * scale;
   const ox = (sw - dw) / 2, oy = (sh - dh) / 2;
   const flip = (x) => (mirror ? sw - x : x);

@@ -9,6 +9,7 @@ import { MatchView } from './match.js';
 import { Scanner } from './scanner.js';
 import { setHp, setAmmo, setPerf, kick } from './controls.js';
 import { quality } from './quality.js';
+import { aim } from './aim.js';
 import { unlockAudio, flash, sfx } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -289,6 +290,10 @@ fireBtn.addEventListener('pointerdown', (e) => {
 const release = () => { clearInterval(state.soloAuto); match.pressTrigger(false); };
 fireBtn.addEventListener('pointerup', release);
 fireBtn.addEventListener('pointercancel', release);
+$('btn-aim').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  aim.toggle();
+});
 $('btn-reload').addEventListener('click', () => {
   if (state.solo) state.solo.reload();
   else net.send({ t: 'reload' });
@@ -297,6 +302,7 @@ $('btn-reload').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'cam' || e.repeat) return;
   if (e.code === 'Space') fireBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+  if (e.code === 'KeyF') aim.toggle();
   if (e.code === 'KeyR') $('btn-reload').click();
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') release(); });
@@ -423,4 +429,4 @@ else if (net.session) { show('home'); net.resume(); }
 else show('home');
 
 // Ganchos de diagnóstico (usados pelos testes automatizados e pelo console)
-window.__bh = { net, state, vision, match, profile, quality, scanner };
+window.__bh = { net, state, vision, match, profile, quality, scanner, aim };

@@ -1,6 +1,7 @@
 // Tela de partida multijogador: câmera + IA + mira. O servidor decide os acertos.
 import { WEAPONS, MATCH, bestMatch } from '@shared/rules.js';
 import { SKELETON, bodyBox, coverTransform, poseAt, torsoQuad, vis } from './pose.js';
+import { aim } from './aim.js';
 import { quality, fitCanvas, setText } from './quality.js';
 import { TargetFrame, drawCrosshair, drawHitmark, drawHurt } from './hud.js';
 import { DamageNumbers } from './damage.js';
@@ -56,6 +57,7 @@ export class MatchView {
     this.triggerHeld = false;
     cancelAnimationFrame(this._raf);
     this.vision.stop();
+    aim.clear(this.video);
     if (!this.vm) return;
     this.vm.stop();
     this.vm.setVisible(false);
@@ -69,7 +71,7 @@ export class MatchView {
     this.vm.setVisible(!!this.weapon.viewModel && me.alive);
     if (me.reloading && !this.reloading) this.vm.reload(t, this.weapon.reloadMs);
     this.reloading = me.reloading;
-    this.vm.update(dt, t);
+    this.vm.update(dt, t, null, aim.k);
     this.stage.setLight(this.vision.light);
     this.stage.render(dt);
   }
@@ -84,7 +86,7 @@ export class MatchView {
 
   // Raio de tolerância da arma convertido para coordenadas normalizadas do vídeo
   aimNorm(sw, sh) {
-    const tf = coverTransform(this.video, sw, sh);
+    const tf = coverTransform(this.video, sw, sh, false, aim.zoom);
     const c = tf.toNorm(sw / 2, sh / 2);
     const rpx = this.weapon.aimRadius * Math.min(sw, sh);
     return { c, rx: tf.pxToNormX(rpx), ry: tf.pxToNormY(rpx), tf };
@@ -181,6 +183,8 @@ export class MatchView {
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
     this.last = t;
     this.bloom = Math.max(0, this.bloom - dt * 4);
+    if (!this.me?.alive) aim.reset();
+    aim.update(dt, this.weapon, this.video);
     this.renderView(t, dt);
     this.draw(t, dt);
   }
@@ -219,7 +223,7 @@ export class MatchView {
       if (b) box = { a: tf.toScreen(b.x0, b.y0), b: tf.toScreen(b.x1, b.y1) };
     }
     this.frame.draw(g, dt, dpr, { box, color: lockColor, label, hp, locked: !!this.lock?.match, sh });
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom);
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom, aim.k);
 
     drawHitmark(g, sw, sh, dpr, 1 - (t - this.hitmarkT) / 250);
     this.numbers.draw(g, t, dpr);

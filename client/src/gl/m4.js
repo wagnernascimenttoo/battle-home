@@ -9,7 +9,7 @@ const BORE = 0.030;
 const PAINT = { back: 0.21, length: 0.76, y: 0.0 };
 
 const RIG = {
-  base: [0.048, -0.148, -0.350], aim: [0.045, 0.085], pivot: [0, -0.070, 0.06],
+  base: [0.048, -0.148, -0.350], aim: [0.045, 0.085], pivot: [0, -0.070, 0.06], eye: [0, -0.0960, -0.17],
   kick: { pitch: 1.25, back: 0.62, roll: 0.9, yaw: 0.8 },
   slideTravel: 0.034, eject: [0.022, 0.034, -0.10], flash: 0.17, casing: 0.75, locksOpen: false,
   tilt: [0.16, 0.10, -0.50], raise: 0.045, magDrop: [0, -0.27, 0.03],

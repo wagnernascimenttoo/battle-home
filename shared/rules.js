@@ -2,6 +2,7 @@
 // O servidor é a autoridade: o cliente usa isto só para feedback imediato.
 
 // critMult: multiplicador de ponto fraco (cabeça do zumbi, câmera do drone), só no solo.
+// zoom: aproximação do botão de mira (padrão 1,5).
 // viewModel: tem modelo 3D em primeira pessoa. auto: segurar o botão atira em rajada.
 export const WEAPONS = {
   pistol: {
@@ -13,12 +14,12 @@ export const WEAPONS = {
   deagle: {
     id: 'deagle', name: 'Desert Eagle', category: 'Pistola pesada',
     damage: 53, fireIntervalMs: 380, magazine: 7, reloadMs: 2200,
-    aimRadius: 0.045, price: 0, critMult: 2.5, viewModel: true,
+    aimRadius: 0.045, price: 0, critMult: 2.5, viewModel: true, zoom: 1.4,
   },
   m4: {
     id: 'm4', name: 'M4A1', category: 'Fuzil automático',
     damage: 17, fireIntervalMs: 90, magazine: 30, reloadMs: 2700,
-    aimRadius: 0.045, price: 0, critMult: 2, viewModel: true, auto: true,
+    aimRadius: 0.045, price: 0, critMult: 2, viewModel: true, auto: true, zoom: 1.9,
   },
   smg: {
     id: 'smg', name: 'Enxame S30', category: 'Submetralhadora',

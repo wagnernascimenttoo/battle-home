@@ -75,6 +75,7 @@ Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se
 |---|---|
 | App | PWA com Vite, JavaScript puro, three.js (arma, drones e zumbis em 3D), Canvas 2D para o HUD, WebAudio (sons sintetizados e o disparo gravado da Desert Eagle) |
 | Detecção de pessoas | [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) (modelo *lite*), até 4 pessoas, num Web Worker e na CPU, para não disputar com o desenho do jogo. Exige `OffscreenCanvas` (Chrome, ou Safari 16.4+) |
+| Botão de mira | Zoom digital por arma (`aim.js`): câmera, 3D e IA usam o mesmo fator |
 | Mira no solo | Giroscópio. Sem ele (ex.: Galaxy A14 4G), o movimento da imagem da câmera faz o papel, corrigido por acelerômetro e bússola (`flow.js`, `orientation.js`) |
 | Fluidez | O jogo mede os quadros e ajusta a resolução sozinho (`quality.js`). Em Ajustes dá para fixar o nível e mostrar os quadros por segundo |
 | Quem foi atingido | No escaneamento, o tronco de cada jogador vira um histograma de cor HSV de 28 faixas. No disparo, o celular envia o histograma do que está sob a mira. **O servidor** compara com as assinaturas e decide o alvo (coeficiente de Bhattacharyya, com nota mínima e margem sobre o segundo colocado) |

@@ -107,32 +107,35 @@
         </div>
         <button class="gbtn reload" id="btn-reload" aria-label="Recarregar">
           <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="disc" cx="50" cy="50" r="45" />
-            <circle class="track" cx="50" cy="50" r="45" />
-            <circle class="ring" cx="50" cy="50" r="45" pathLength="100" />
+            <circle class="disc" cx="50" cy="50" r="49" /><circle class="face" cx="50" cy="50" r="38" />
+            <circle class="track" cx="50" cy="50" r="46" /><circle class="ring" cx="50" cy="50" r="46" pathLength="100" />
             <g class="glyph">
-              <path class="line" d="M78 36A31 31 0 1 0 81 52" />
-              <path class="solid" d="M86 24v19H66z" />
-              <path class="solid" d="M42 34h17v6H42zM42 43h17l3 21a2.5 2.5 0 0 1-2.5 3H45a2.5 2.5 0 0 1-2.5-2.3z" />
+              <path class="solid" transform="translate(50 50) rotate(-90) scale(0.8) translate(-50 -47.5)" d="M50 14c4.6 5.4 7 12 7 19.5V37H43v-3.5C43 26 45.4 19.4 50 14zM43 40h14v32H43zM41.5 75h17v6h-17z" />
+              <path class="line" d="M62 30Q51 22 40 30M38 70Q49 78 60 70" />
+              <path class="solid" d="M44.5 21.5L33 35.5l14.5 1zM55.5 78.5L67 64.5l-14.5-1z" />
+            </g>
+          </svg>
+        </button>
+        <button class="gbtn sight" id="btn-aim" aria-label="Mirar" aria-pressed="false">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="disc" cx="50" cy="50" r="49" /><circle class="face" cx="50" cy="50" r="38" />
+            <circle class="track" cx="50" cy="50" r="46" />
+            <g class="glyph">
+              <circle class="line" cx="50" cy="50" r="18" />
+              <path class="line cut" d="M50 21v17M50 62v17M21 50h17M62 50h17" />
+              <circle class="solid" cx="50" cy="50" r="4" />
             </g>
           </svg>
         </button>
         <button class="gbtn fire" id="btn-fire" aria-label="Atirar">
           <svg viewBox="0 0 100 100" aria-hidden="true">
-            <defs>
-              <radialGradient id="fire-fill" cx="50%" cy="36%" r="70%">
-                <stop offset="0" stop-color="#ff7a5c" /><stop offset="0.55" stop-color="#e8262f" /><stop offset="1" stop-color="#8d0c1d" />
-              </radialGradient>
-            </defs>
             <circle class="disc" cx="50" cy="50" r="49" />
-            <circle class="track" cx="50" cy="50" r="46" />
-            <circle class="ring" id="fire-left" cx="50" cy="50" r="46" />
+            <circle class="track" cx="50" cy="50" r="46" /><circle class="ring" id="fire-left" cx="50" cy="50" r="46" />
             <g class="cap">
-              <circle cx="50" cy="50" r="37" fill="url(#fire-fill)" />
-              <path class="shine" d="M22 40a30 30 0 0 1 56 0" />
-              <g class="glyph" transform="rotate(45 50 50)">
-                <path class="solid" d="M50 23c5.5 5.2 8.2 11.5 8.2 19H41.8c0-7.5 2.700-13.8 8.2-19z" />
-                <path class="solid" d="M41.8 45h16.400v24H41.8zM40 72h20v5H40z" />
+              <circle class="face" cx="50" cy="50" r="39" />
+              <g class="glyph" transform="rotate(-45 50 50)">
+                <path class="solid" transform="translate(0 -1)" d="M50 14c4.6 5.4 7 12 7 19.5V37H43v-3.5C43 26 45.4 19.4 50 14zM43 40h14v32H43zM41.5 75h17v6h-17z" />
+                <path class="burst" d="M61 79l7-34 5 14 11-9-4 16 9 1zM39 79l-7-34-5 14-11-9 4 16-9 1z" />
               </g>
             </g>
           </svg>

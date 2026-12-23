@@ -39,14 +39,17 @@ export function drawHurt(g, sw, sh, k) {
   g.fillRect(0, 0, sw, sh);
 }
 
-export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, bloom = 0) {
+export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, bloom = 0, aimed = 0) {
   const cx = sw / 2, cy = sh / 2;
   const base = Math.max(14 * dpr, weapon.aimRadius * Math.min(sw, sh));
   const r = base * (1 + bloom * 0.7);
   g.save();
   g.strokeStyle = lockColor || (firing ? '#ffffff' : 'rgba(25,227,177,0.95)');
   g.lineWidth = 2 * dpr;
+  // mirando, a alça da própria arma guia o olho: fica só o ponto e os riscos
+  g.globalAlpha = 1 - aimed;
   g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+  g.globalAlpha = 1 - aimed * 0.6;
   const len = base * 0.6;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     g.beginPath();
@@ -54,6 +57,7 @@ export function drawCrosshair(g, sw, sh, weapon, dpr, firing, lockColor = null, 
     g.lineTo(cx + dx * (r + len * 0.5), cy + dy * (r + len * 0.5));
     g.stroke();
   }
+  g.globalAlpha = 1;
   g.fillStyle = g.strokeStyle;
   g.beginPath(); g.arc(cx, cy, 2.5 * dpr, 0, Math.PI * 2); g.fill();
   g.restore();

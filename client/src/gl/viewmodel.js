@@ -167,7 +167,7 @@ export class ViewModel {
     this.lastR = R ? [...R] : null;
   }
 
-  update(dt, t, R = null) {
+  update(dt, t, R = null, aimK = 0) {
     if (!this.parts) return;
     if (this.drawAt < 0) this.drawAt = t;
     this.followTurn(R, dt);
@@ -203,15 +203,18 @@ export class ViewModel {
       if (p >= 1) this.reloadAt = 0;
     }
 
+    // olho na alça: a linha de mira da arma vai para o centro da tela; recarregando, sai dela
+    const ads = aimK * (1 - tilt) * (1 - draw), hip = 1 - ads, sway = 1 - ads * 0.75;
+    const { eye } = this.rig;
     this.root.position.set(
-      base[0] + Math.sin(this.walk) * bob + this.swayX.x * 0.10 - tilt * 0.012,
-      base[1] + breath - Math.abs(Math.cos(this.walk)) * bob + this.swayY.x * 0.08 - draw * 0.20 + tilt * lift,
-      base[2] + this.back.x,
+      base[0] * hip + eye[0] * ads + (Math.sin(this.walk) * bob + this.swayX.x * 0.10) * sway - tilt * 0.012,
+      base[1] * hip + eye[1] * ads + (breath - Math.abs(Math.cos(this.walk)) * bob + this.swayY.x * 0.08) * sway - draw * 0.20 + tilt * lift,
+      base[2] * hip + eye[2] * ads + this.back.x,
     );
     this.hinge.rotation.set(
-      aim[0] + this.pitch.x - draw * 0.9 + tilt * lean[0],
-      aim[1] + this.yaw.x - this.swayX.x * 0.5 + tilt * lean[1],
-      this.roll.x * 0.5 - this.swayX.x * 0.35 + tilt * lean[2],
+      aim[0] * hip + this.pitch.x * (1 - ads * 0.5) - draw * 0.9 + tilt * lean[0],
+      aim[1] * hip + (this.yaw.x - this.swayX.x * 0.5) * sway + tilt * lean[1],
+      (this.roll.x * 0.5 - this.swayX.x * 0.35) * sway + tilt * lean[2],
     );
 
     // ferrolho: recua em ~35 ms, volta em ~70 ms; trava aberto no último tiro

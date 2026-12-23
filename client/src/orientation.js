@@ -204,9 +204,9 @@ export class Orientation {
 
 // Campo de visão vertical da tela. O ajuste do jogador é o do lado MAIOR da imagem da
 // câmera, que fica em pé no retrato e deitado na paisagem.
-export function screenFov(longFovDeg, sw, sh, vw = 0, vh = 0) {
+export function screenFov(longFovDeg, sw, sh, vw = 0, vh = 0, zoom = 1) {
   const long = vw && vh ? Math.max(vw, vh) * Math.max(sw / vw, sh / vh) : Math.max(sw, sh);
-  return (2 * Math.atan((sh / long) * Math.tan((longFovDeg * D2R) / 2))) / D2R;
+  return (2 * Math.atan((sh / long / zoom) * Math.tan((longFovDeg * D2R) / 2))) / D2R;
 }
 
 // Ângulo na tela para indicadores fora de vista
