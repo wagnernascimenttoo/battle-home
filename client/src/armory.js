@@ -1,6 +1,7 @@
 // Tela do Arsenal: aba de armas e aba de skins.
 import { WEAPONS } from '@shared/rules.js';
 import { SKINS, SKINNABLE, skinById } from './skins.js';
+import { weaponImage } from './weapon-images.js';
 import { profile, buy, equip, buySkin, equipSkin, equippedSkin, ownsSkin } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,10 +41,10 @@ function closePreview() {
 function renderWeapons() {
   $('armory-list').innerHTML = Object.values(WEAPONS).map((w) => {
     const owned = profile.unlocked.includes(w.id);
-    const action = profile.equipped === w.id ? '<span class="tag">Equipada</span>'
+    const action = profile.equipped === w.id ? '<span class="tag">Em uso</span>'
       : owned ? `<button class="btn tiny" data-equip="${w.id}">Equipar</button>`
         : `<button class="btn tiny" data-buy="${w.id}" ${profile.coins < w.price ? 'disabled' : ''}>◆ ${w.price}</button>`;
-    return `<li><div><b>${w.name}</b> <small>${w.category}</small>
+    return `<li class="${profile.equipped === w.id ? 'on' : ''}" ${owned ? `data-equip="${w.id}"` : ''}><img src="${weaponImage(w.id, equippedSkin(w.id))}" alt="" width="240" height="120" decoding="async"><div><b>${w.name}</b> <small>${w.category}</small>
       <div class="stats">Dano ${w.damage} · ${Math.round(60000 / w.fireIntervalMs)} tiros/min · pente ${w.magazine}</div></div>${action}</li>`;
   }).join('');
 }
@@ -56,7 +57,7 @@ function renderSkins() {
     return `<button class="skin ${s.id === skin ? 'on' : ''}" data-skin="${s.id}" aria-pressed="${s.id === skin}">
       <i style="background:${s.swatch}"></i><b>${s.name}</b><small>${label}</small></button>`;
   }).join('');
-  const s = skinById(skin), owned = ownsSkin(weapon, skin), on = equippedSkin(weapon) === skin;
+  const s = skinById(skin), owned = ownsSkin(weapon, skin), on = equippedSkin(weapon) === skin && profile.equipped === weapon;
   $('skin-name').textContent = s.name;
   $('skin-rarity').textContent = `${s.rarity} · ${WEAPONS[weapon].name}`;
   const act = $('skin-action');
@@ -80,7 +81,8 @@ export function leaveArmory() { closePreview(); skin = null; }
 document.querySelectorAll('[data-armory-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.armoryTab; renderArmory(); }));
 document.querySelectorAll('[data-skin-weapon]').forEach((b) => b.addEventListener('click', () => { weapon = b.dataset.skinWeapon; skin = null; renderArmory(); }));
 $('armory-list').addEventListener('click', (e) => {
-  const { buy: b, equip: q } = e.target.dataset;
+  // o cartão inteiro equipa, não só o botão
+  const { buy: b, equip: q } = e.target.closest('[data-buy], [data-equip]')?.dataset ?? {};
   if (b) buy(b);
   if (q) equip(q);
   if (b || q) renderArmory();
@@ -90,6 +92,7 @@ $('skin-grid').addEventListener('click', (e) => {
   if (id) { skin = id; renderArmory(); }
 });
 $('skin-action').addEventListener('click', () => {
-  if (ownsSkin(weapon, skin) || buySkin(weapon, skin)) equipSkin(weapon, skin);
+  // quem equipa a skin quer jogar com a arma: equipa as duas
+  if (ownsSkin(weapon, skin) || buySkin(weapon, skin)) { equipSkin(weapon, skin); equip(weapon); }
   renderArmory();
 });

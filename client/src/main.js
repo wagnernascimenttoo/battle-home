@@ -2,6 +2,7 @@ import './style.css';
 import { WEAPONS, MODES } from '@shared/rules.js';
 import { profile, save, addCoins, equip, equippedSkin } from './profile.js';
 import { renderArmory, leaveArmory } from './armory.js';
+import { weaponImage } from './weapon-images.js';
 import { Net } from './net.js';
 import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
@@ -61,9 +62,20 @@ $('safety-ok').addEventListener('click', () => {
   show('home');
 });
 
+// ---------------------------------------------------------------- versão nova no ar
+// O app aberto pede partes da versão antiga, que já não existem: recarrega uma vez.
+window.addEventListener('vite:preloadError', (e) => {
+  if (sessionStorage.getItem('bh.reloaded') || state.room) return;
+  sessionStorage.setItem('bh.reloaded', '1');
+  e.preventDefault();
+  location.reload();
+});
+
 // ---------------------------------------------------------------- início
 function renderHome() {
   $('home-coins').textContent = profile.coins;
+  $('home-gun').src = weaponImage(profile.equipped, equippedSkin(profile.equipped));
+  $('home-gun-name').textContent = WEAPONS[profile.equipped].name;
   $('name').value = profile.name;
   $('home-error').textContent = '';
 }
@@ -315,7 +327,11 @@ async function enterMatch() {
   $('hud-weapon').textContent = WEAPONS[me?.weapon]?.name ?? '';
   match.setRoom(state.room, state.meId);
   // sem WebGL a partida continua, só sem a arma na tela
-  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch(() => null);
+  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch((e) => {
+    console.error('arma 3D', e);
+    match.toast('A arma 3D não carregou. Feche e abra o jogo de novo.');
+    return null;
+  });
   if (state.camMode !== 'match') return;
   if (v) {
     v.viewModel.setVisible(true);
