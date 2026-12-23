@@ -1,9 +1,10 @@
 // Modos solo: ondas de drones ou de zumbis ao redor do jogador (360°), chefe a cada 5 ondas.
 import * as THREE from 'three';
-import { WEAPONS, GRENADE, blastDamage } from '@shared/rules.js';
+import { WEAPONS, GRENADE, blastDamage, fireGap } from '@shared/rules.js';
 import { Orientation, offscreenAngle, screenFov } from './orientation.js';
 import { FrameSensor } from './frames.js';
 import { aim } from './aim.js';
+import { steer } from './steer.js';
 import { LEVELS, quality, fitCanvas, setText } from './quality.js';
 import { DamageNumbers } from './damage.js';
 import { Grenades } from './grenades.js';
@@ -143,6 +144,7 @@ export class SoloGame {
     this.vm?.stop();
     this.vm?.setVisible(false);
     aim.clear(this.video);
+    steer.reset();
     this.reset();
     this.nades.dispose();
     this.stage.setFloor();
@@ -200,7 +202,7 @@ export class SoloGame {
   // A mira está sobre este ponto? (raio em metros)
   aimedAt(pos, radius) {
     const p = this.view().project(pos);
-    return !!p && Math.hypot(p.x - this._view.sw / 2, p.y - this._view.sh / 2) < (radius / p.dist) * this._view.f;
+    return !!p && Math.hypot(p.x - this._view.cx, p.y - this._view.cy) < (radius / p.dist) * this._view.f;
   }
 
   // Projeção usada pela mira e pelos números: mundo three -> pixels do canvas.
@@ -208,6 +210,9 @@ export class SoloGame {
     const { width: sw, height: sh } = this.canvas;
     this._view.sw = sw;
     this._view.sh = sh;
+    const at = steer.point(sw, sh);
+    this._view.cx = at.x;
+    this._view.cy = at.y;
     this._view.f = (sh / 2) / Math.tan((this.stage.camera.fov * Math.PI) / 360);
     return this._view;
   }
@@ -216,7 +221,7 @@ export class SoloGame {
     const { stage } = this;
     const v = new THREE.Vector3();
     return {
-      sw: 0, sh: 0, f: 1,
+      sw: 0, sh: 0, cx: 0, cy: 0, f: 1,
       project(p) {
         const { sw, sh, f } = this;
         v.copy(p).applyMatrix4(stage.camera.matrixWorldInverse);
@@ -240,11 +245,12 @@ export class SoloGame {
 
   get nadeHeld() { return this.nades.held; }
 
-  fire() {
+  // held: tiro repetido por manter o botão apertado
+  fire(held = false) {
     if (!this.running || this.scan || this.nadeHeld) return;
     const t = performance.now();
     const w = this.weapon;
-    if (this.reloadUntil > t || t - this.lastShot < w.fireIntervalMs) return;
+    if (this.reloadUntil > t || t - this.lastShot < fireGap(w, held)) return;
     if (this.ammo <= 0) { sfx.empty(); this.reload(); return; }
     this.ammo--;
     this.lastShot = t;
@@ -280,7 +286,7 @@ export class SoloGame {
 
   damage(e, crit, t) {
     // ponto de impacto: no eixo da mira, à distância do alvo
-    const point = new THREE.Vector3(0, 0, -Math.max(0.6, e.dist - 0.25)).applyMatrix4(this.stage.camera.matrixWorld);
+    const point = steer.ray(this.stage.camera, new THREE.Vector3()).multiplyScalar(Math.max(0.6, e.dist - 0.25));
     this.wound(e, damageFor(this.weapon, e.dist, crit), crit, point, t);
   }
 
@@ -370,6 +376,7 @@ export class SoloGame {
     const R = this.ori.matrix();
     const { clientWidth: w, clientHeight: h } = this.canvas;
     aim.update(dt, this.weapon, this.video);
+    steer.update(dt, t);
     this.stage.setFov(screenFov(profile.settings.fov, w, h, this.video.videoWidth, this.video.videoHeight, aim.zoom));
     this.stage.setOrientation(R);
     if (this.scan) { this.scan.update(); this.stage.render(dt); this.drawScan(); return; }
@@ -378,7 +385,7 @@ export class SoloGame {
     this.nades.update(dt, t);
     this.range.update(dt, t, this.nades.range());
     if (!this.running) return;
-    this.vm?.update(dt, t, R, aim.k);
+    this.vm?.update(dt, t, R, aim.k, steer.turn(this.stage.viewCamera));
     this.stage.render(dt);
     this.draw(t, R);
   }
@@ -393,7 +400,7 @@ export class SoloGame {
     const c = this.canvas, g = this.ctx;
     const { sw, sh, dpr } = fitCanvas(c);
     g.clearRect(0, 0, sw, sh);
-    const view = this.view();
+    const view = this.view(), at = steer.point(sw, sh);
 
     for (const e of this.enemies) {
       const p = view.project(e.focus(tmp));
@@ -401,9 +408,9 @@ export class SoloGame {
       const a = view.project(e.anchor(tmp));
       if (a) drawBars(g, a, (e.def.boss ? 0.9 : 0.45) / e.dist * view.f, e, dpr);
     }
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.lastShot < 60, null, this.bloom, aim.k);
-    if (!this.nadeHeld) this.range.draw(g, sw, sh, dpr, this.weapon.aimRadius * Math.min(sw, sh));
-    drawHitmark(g, sw, sh, dpr, 1 - (t - (this.hitmarkT ?? -1e9)) / 250, this.hitmarkKill);
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.lastShot < 60, null, this.bloom, aim.k, at);
+    if (!this.nadeHeld) this.range.draw(g, at, dpr, this.weapon.aimRadius * Math.min(sw, sh));
+    drawHitmark(g, at, dpr, 1 - (t - (this.hitmarkT ?? -1e9)) / 250, this.hitmarkKill);
     this.nades.draw(g, sw, sh, dpr);
     this.numbers.draw(g, t, dpr);
     const hurt = 1 - (t - this.hurtT) / HURT_MS;

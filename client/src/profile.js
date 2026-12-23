@@ -12,7 +12,7 @@ const DEFAULTS = {
   skins: {}, // { [arma]: { owned: [ids], equipped: id } }
   equipped: 'deagle',
   safetyAccepted: false,
-  settings: { reduceFlashes: false, haptics: true, sound: true, showSkeleton: false, seated: false, fov: 62 },
+  settings: { reduceFlashes: false, haptics: true, sound: true, showSkeleton: false, seated: false, fov: 62, fireDrag: 100 },
   stats: { soloBestWave: 0, zombieBestWave: 0, matches: 0, tags: 0 },
 };
 

@@ -1,11 +1,12 @@
 // Tela de partida multijogador: câmera + IA + mira. O servidor decide os acertos.
-import { WEAPONS, GRENADE, MATCH, bestMatch } from '@shared/rules.js';
+import { WEAPONS, GRENADE, MATCH, bestMatch, fireGap } from '@shared/rules.js';
 import { SKELETON, bodyBox, coverTransform, poseAt, torsoQuad, vis } from './pose.js';
 import { blastDistance, personDistance } from './throw.js';
 import { Orientation, screenFov } from './orientation.js';
 import { FrameSensor } from './frames.js';
 import { Rangefinder } from './rangefinder.js';
 import { aim } from './aim.js';
+import { steer } from './steer.js';
 import { quality, fitCanvas, setText } from './quality.js';
 import { TargetFrame, drawCrosshair, drawHitmark, drawHurt } from './hud.js';
 import { DamageNumbers } from './damage.js';
@@ -92,6 +93,7 @@ export class MatchView {
     this.nades?.dispose();
     this.nades = null;
     aim.clear(this.video);
+    steer.reset();
     if (!this.vm) return;
     this.vm.stop();
     this.vm.setVisible(false);
@@ -106,7 +108,7 @@ export class MatchView {
     if (me.reloading && !this.reloading) this.vm.reload(t, this.weapon.reloadMs);
     this.reloading = me.reloading;
     this.updateNades(t, dt);
-    this.vm.update(dt, t, null, aim.k);
+    this.vm.update(dt, t, null, aim.k, steer.turn(this.stage.viewCamera));
     this.stage.setLight(this.vision.light);
     this.stage.render(dt);
   }
@@ -194,18 +196,18 @@ export class MatchView {
     }
   }
 
-  // Ponto da tela, em pixels, logo acima do tronco na mira (ou o centro).
+  // Ponto da tela, em pixels, logo acima do tronco na mira (ou a própria mira).
   hitPoint(pose) {
     const { width: sw, height: sh } = this.canvas;
     const q = pose && torsoQuad(pose.lm);
-    if (!q) return { x: sw / 2, y: sh / 2 };
+    if (!q) return steer.point(sw, sh);
     return this.aimNorm(sw, sh).tf.toScreen((q[0].x + q[1].x) / 2, Math.min(q[0].y, q[1].y));
   }
 
   // Raio de tolerância da arma convertido para coordenadas normalizadas do vídeo
   aimNorm(sw, sh) {
     const tf = coverTransform(this.video, sw, sh, false, aim.zoom);
-    const c = tf.toNorm(sw / 2, sh / 2);
+    const at = steer.point(sw, sh), c = tf.toNorm(at.x, at.y);
     const rpx = this.weapon.aimRadius * Math.min(sw, sh);
     return { c, rx: tf.pxToNormX(rpx), ry: tf.pxToNormY(rpx), tf };
   }
@@ -227,14 +229,15 @@ export class MatchView {
     if (down) this.tryFire();
   }
 
-  tryFire() {
+  // held: tiro repetido por manter o botão apertado
+  tryFire(held = false) {
     const me = this.me;
     if (!me || !me.alive || this.nadeHeld || this.room?.state !== 'playing') return;
     const t = performance.now();
     const w = this.weapon;
-    if (t - this.lastShotLocal < w.fireIntervalMs) return;
+    if (t - this.lastShotLocal < fireGap(w, held)) return;
     if (me.reloading) return;
-    if (me.ammo <= 0) { sfx.empty(); this.net.send({ t: 'reload' }); return; }
+    if (me.ammo <= 0) { this.lastShotLocal = t; sfx.empty(); this.net.send({ t: 'reload' }); return; }
     this.lastShotLocal = t;
     // Usa o quadro mais recente para a observação
     const { width: sw, height: sh } = this.canvas;
@@ -299,12 +302,13 @@ export class MatchView {
     if (!this.running) return;
     this._raf = requestAnimationFrame((tt) => this.loop(tt));
     quality.tick(t);
-    if (this.triggerHeld && this.weapon.auto) this.tryFire();
+    if (this.triggerHeld) this.tryFire(true);
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
     this.last = t;
     this.bloom = Math.max(0, this.bloom - dt * 4);
-    if (!this.me?.alive) aim.reset();
+    if (!this.me?.alive) { aim.reset(); steer.drop(t, true); }
     aim.update(dt, this.weapon, this.video);
+    steer.update(dt, t);
     this.renderView(t, dt);
     this.draw(t, dt);
   }
@@ -313,7 +317,7 @@ export class MatchView {
     const c = this.canvas, g = this.ctx;
     const { sw, sh, dpr } = fitCanvas(c);
     g.clearRect(0, 0, sw, sh);
-    const { tf } = this.aimNorm(sw, sh);
+    const { tf } = this.aimNorm(sw, sh), at = steer.point(sw, sh);
 
     if (profile.settings.showSkeleton) {
       g.strokeStyle = 'rgba(25,227,177,0.6)';
@@ -343,10 +347,10 @@ export class MatchView {
       if (b) box = { a: tf.toScreen(b.x0, b.y0), b: tf.toScreen(b.x1, b.y1) };
     }
     this.frame.draw(g, dt, dpr, { box, color: lockColor, label, hp, locked: !!this.lock?.match, sh });
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom, aim.k);
-    if (this.nades && !this.nadeHeld) this.range.draw(g, sw, sh, dpr, this.weapon.aimRadius * Math.min(sw, sh));
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom, aim.k, at);
+    if (this.nades && !this.nadeHeld) this.range.draw(g, at, dpr, this.weapon.aimRadius * Math.min(sw, sh));
 
-    drawHitmark(g, sw, sh, dpr, 1 - (t - this.hitmarkT) / 250);
+    drawHitmark(g, at, dpr, 1 - (t - this.hitmarkT) / 250);
     this.nades?.draw(g, sw, sh, dpr);
     this.numbers.draw(g, t, dpr);
     drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 450);

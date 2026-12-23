@@ -46,6 +46,12 @@ As moedas são ganhas jogando: por partida, por eliminação, por vitória e por
 | Trovão X2 | Escopeta (mira larga, perde dano à distância) | 60 | 70/min | 6 | ◆ 700 |
 | Lança R7 | Fuzil (mira precisa) | 34 | 273/min | 20 | ◆ 900 |
 
+### Mover a mira segurando o tiro
+
+Segure o botão de atirar e arraste o mesmo dedo: a mira anda pela tela e o tiro sai onde ela estiver. Puxar para cima leva os tiros do corpo para a cabeça. Ao soltar, ela espera um instante (para toques seguidos) e volta ao centro. Como a imagem é a câmera real, o dedo não gira a visão: para virar, mexa o celular. A sensibilidade fica em **Ajustes**, e 0% desliga.
+
+Segurar também repete o tiro das armas que não são automáticas, 25% mais devagar do que tocando no ritmo certo.
+
 ### Granadas e medidor de distância
 
 São 3 granadas por onda no solo e 3 por partida com amigos. Toque rápido no botão arremessa na hora. Segurar mostra a linha do arremesso e a área da explosão: mexa o celular (ou o dedo) para escolher o ponto e solte para arremessar. Soltar sobre o **X** guarda a granada. Com a mira em um inimigo, a granada vai até ele, e nos drones explode no ar.

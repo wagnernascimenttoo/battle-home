@@ -26,9 +26,9 @@ export class Rangefinder {
     return `${this.kind === 'target' ? '' : '≈ '}${m} m`;
   }
 
-  draw(g, sw, sh, dpr, r) {
+  draw(g, at, dpr, r) {
     if (this.value == null) return;
-    const x = sw / 2, y = sh / 2 + r + 22 * dpr;
+    const x = at.x, y = at.y + r + 22 * dpr;
     g.save();
     g.font = `700 ${14 * dpr}px ui-monospace, Menlo, monospace`;
     g.textAlign = 'center';

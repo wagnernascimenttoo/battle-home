@@ -3,7 +3,7 @@
 
 // critMult: multiplicador de ponto fraco (cabeça do zumbi, câmera do drone), só no solo.
 // zoom: aproximação do botão de mira (padrão 1,5).
-// viewModel: tem modelo 3D em primeira pessoa. auto: segurar o botão atira em rajada.
+// viewModel: tem modelo 3D em primeira pessoa. auto: segurar atira em rajada; as outras repetem mais devagar.
 export const WEAPONS = {
   pistol: {
     id: 'pistol', name: 'Faísca P9', category: 'Pistola',
@@ -41,6 +41,11 @@ export const WEAPONS = {
     viewModel: true,
   },
 };
+
+// Intervalo entre tiros. Segurando o botão, a arma que não é automática também repete, mas mais
+// devagar: quem toca no ritmo certo continua atirando mais rápido.
+export const HOLD_SLOWDOWN = 1.25;
+export const fireGap = (w, held = false) => w.fireIntervalMs * (held && !w.auto ? HOLD_SLOWDOWN : 1);
 
 export const MODES = {
   ffa: { id: 'ffa', name: 'Todos contra todos', minPlayers: 2, maxPlayers: 4, scoreLimit: 10, teams: false },
