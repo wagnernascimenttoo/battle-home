@@ -1,12 +1,18 @@
 // Tela de partida multijogador: câmera + IA + mira. O servidor decide os acertos.
-import { WEAPONS, MATCH, bestMatch } from '@shared/rules.js';
+import { WEAPONS, GRENADE, MATCH, bestMatch } from '@shared/rules.js';
 import { SKELETON, bodyBox, coverTransform, poseAt, torsoQuad, vis } from './pose.js';
+import { blastDistance, personDistance } from './throw.js';
+import { Orientation, screenFov } from './orientation.js';
+import { FrameSensor } from './frames.js';
+import { Rangefinder } from './rangefinder.js';
 import { aim } from './aim.js';
 import { quality, fitCanvas, setText } from './quality.js';
 import { TargetFrame, drawCrosshair, drawHitmark, drawHurt } from './hud.js';
 import { DamageNumbers } from './damage.js';
 import { sfx, vibrate } from './fx.js';
 import { profile } from './profile.js';
+
+const SEEN_MS = 1000; // quem saiu da câmera há mais tempo que isso não é atingido
 
 
 export class MatchView {
@@ -19,6 +25,8 @@ export class MatchView {
     this.ui = ui; // { hp, ammo, info, feed, banner, dead, deadText, flashEl }
     this.stage = null; // palco 3D e arma: opcionais, ver setView()
     this.vm = null;
+    this.nades = null;
+    this.range = new Rangefinder();
     this.numbers = new DamageNumbers();
     this.bloom = 0;
     this.room = null;
@@ -33,7 +41,21 @@ export class MatchView {
     this.frame = new TargetFrame();
   }
 
-  setView(stage, viewModel) { this.stage = stage; this.vm = viewModel; }
+  // view: { stage, viewModel, Grenades }, ou null sem WebGL (a partida segue sem arma na tela)
+  async setView(view) {
+    this.stage = view?.stage ?? null;
+    this.vm = view?.viewModel ?? null;
+    this.nades?.dispose();
+    this.nades = null;
+    if (!view) return;
+    this.nades = new view.Grenades({
+      stage: this.stage, vm: this.vm.parts ? this.vm : null, spec: GRENADE.match, targets: () => this.people(),
+      onThrow: (s) => this.onThrow(s), onBoom: (at, s) => this.onBoom(at, s),
+    });
+    await this.nades.load();
+    const nade = this.nades.warm();
+    await this.stage.warm(nade.world, nade.view);
+  }
 
   setRoom(room, meId) { this.room = room; this.meId = meId; }
 
@@ -49,6 +71,13 @@ export class MatchView {
     this.vision.start(this.video);
     this.frame.reset();
     this.vm?.start();
+    this.seen = new Map();
+    this.range.reset();
+    this.peopleSeq = -1;
+    this.boomPoints = new Map();
+    this.ori = new Orientation(this.canvas);
+    this.ori.start();
+    this.sensor = null;
     this._raf = requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -57,6 +86,11 @@ export class MatchView {
     this.triggerHeld = false;
     cancelAnimationFrame(this._raf);
     this.vision.stop();
+    this.ori?.stop();
+    this.sensor?.stop();
+    this.sensor = null;
+    this.nades?.dispose();
+    this.nades = null;
     aim.clear(this.video);
     if (!this.vm) return;
     this.vm.stop();
@@ -71,9 +105,93 @@ export class MatchView {
     this.vm.setVisible(!!this.weapon.viewModel && me.alive);
     if (me.reloading && !this.reloading) this.vm.reload(t, this.weapon.reloadMs);
     this.reloading = me.reloading;
+    this.updateNades(t, dt);
     this.vm.update(dt, t, null, aim.k);
     this.stage.setLight(this.vision.light);
     this.stage.render(dt);
+  }
+
+  // ---------------------------------------------------------------- granadas
+  get canThrow() { return !!this.nades && !!this.me?.alive && this.room?.state === 'playing'; }
+  get nadeHeld() { return !!this.nades?.held; }
+
+  updateNades(t, dt) {
+    const { nades, video } = this;
+    if (!nades) return;
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.stage.setFov(screenFov(profile.settings.fov, w, h, video.videoWidth, video.videoHeight, aim.zoom));
+    this.stage.setOrientation(this.ori.matrix());
+    // sem giroscópio, o movimento da câmera segura a granada no lugar enquanto ela existe
+    if (nades.active && this.ori.wantsFlow && !this.sensor) {
+      const k = 2 * Math.tan((profile.settings.fov * Math.PI) / 360);
+      this.sensor = new FrameSensor(video, { onLight: () => {}, onFlow: (r) => this.ori.onFlow(r, k), wantFlow: () => !!this.nades?.active });
+      this.sensor.start();
+    }
+    if (!this.me.alive && nades.held) nades.cancel();
+    nades.left = this.me.grenades ?? 0;
+    this.people(); // mantém as últimas posições vistas
+    nades.update(dt, t);
+    this.range.update(dt, t, nades.range());
+    this.ui.setNades(nades.left, nades.held);
+  }
+
+  // Posição estimada de cada pessoa vista: direção pela tela, distância pelo tamanho do tronco.
+  people() {
+    if (this.peopleSeq === this.vision.seq) return this.peopleList;
+    this.peopleSeq = this.vision.seq;
+    const { width: sw, height: sh } = this.canvas, cam = this.stage.camera, t = performance.now();
+    const tf = coverTransform(this.video, sw, sh, false, aim.zoom);
+    const f = (sh / 2) / Math.tan((cam.fov * Math.PI) / 360);
+    const others = (this.room?.players ?? []).filter((p) => p.id !== this.meId && p.signature);
+    this.peopleList = this.vision.poses.filter((p) => p.sig && torsoQuad(p.lm)).map(({ lm, sig }) => {
+      const [ls, rs, lh, rh] = [11, 12, 23, 24].map((i) => tf.toScreen(lm[i].x, lm[i].y));
+      const dist = personDistance(ls, rs, lh, rh, f);
+      const point = cam.position.clone().set(((ls.x + rs.x) / 2 - sw / 2) / f, (sh / 2 - (ls.y + rs.y) / 2) / f, -1)
+        .multiplyScalar(dist).applyQuaternion(cam.quaternion);
+      point.y = this.nades.floor;
+      const m = bestMatch(sig, others);
+      const known = m && m.score >= MATCH.minMatchScore && m.margin >= MATCH.minMatchMargin;
+      const player = known ? others.find((p) => p.id === m.id) : null;
+      const enemy = !player || ((this.room.mode !== 'teams' || player.team !== this.me?.team) && player.alive);
+      const body = { point, height: 1.7, width: 0.2, enemy, sig, kind: 'person', ref: player?.id };
+      if (player) this.seen.set(player.id, { body, t });
+      return body;
+    });
+    return this.peopleList;
+  }
+
+  onThrow(s) {
+    this.me.grenades--; // previsão local; o servidor corrige
+    this.net.send({ t: 'grenade', id: s.id });
+  }
+
+  // O cliente só relata quem estava à vista e a que distância; o servidor identifica e pune.
+  onBoom(at, s) {
+    const t = performance.now(), hits = [];
+    this.people();
+    for (const [id, { body, t: when }] of this.seen) {
+      if (t - when > SEEN_MS) continue;
+      const dist = blastDistance(at, body);
+      if (dist > GRENADE.match.radius) continue;
+      hits.push({ observation: body.sig, dist });
+      this.boomPoints.set(id, body.point.clone().setY(body.point.y + 1.75));
+    }
+    this.net.send({ t: 'boom', id: s.id, hits });
+  }
+
+  onGrenadeResult({ hits }) {
+    const t = performance.now(), cam = this.stage?.camera;
+    if (!hits.length || !cam) return;
+    this.hitmarkT = t;
+    sfx.hit();
+    for (const h of hits) {
+      const p = this.boomPoints.get(h.targetId);
+      if (!p) continue;
+      this.numbers.add(h.damage, () => {
+        const v = p.clone().project(cam);
+        return v.z > 1 ? null : { x: (v.x * 0.5 + 0.5) * this.canvas.width, y: (0.5 - v.y * 0.5) * this.canvas.height };
+      }, t);
+    }
   }
 
   // Ponto da tela, em pixels, logo acima do tronco na mira (ou o centro).
@@ -111,7 +229,7 @@ export class MatchView {
 
   tryFire() {
     const me = this.me;
-    if (!me || !me.alive || this.room?.state !== 'playing') return;
+    if (!me || !me.alive || this.nadeHeld || this.room?.state !== 'playing') return;
     const t = performance.now();
     const w = this.weapon;
     if (t - this.lastShotLocal < w.fireIntervalMs) return;
@@ -155,9 +273,11 @@ export class MatchView {
       vibrate(80);
       this.toast(`Atingido por ${this.name(ev.shooterId)} (-${ev.damage})`);
     }
+    if (ev.type === 'grenade' && ev.playerId !== me) { sfx.pin(); this.toast(`Granada de ${this.name(ev.playerId)}!`); }
+    if (ev.type === 'boom' && ev.playerId !== me) sfx.explosion(6);
     if (ev.type === 'tag') {
       const line = document.createElement('div');
-      line.textContent = `${this.name(ev.shooterId)} ⟶ ${this.name(ev.targetId)} · ${WEAPONS[ev.weapon]?.name ?? ''}`;
+      line.textContent = `${this.name(ev.shooterId)} ⟶ ${this.name(ev.targetId)} · ${(ev.weapon === GRENADE.id ? GRENADE : WEAPONS[ev.weapon])?.name ?? ''}`;
       if (ev.shooterId === me) { line.className = 'mine'; sfx.tag(); vibrate([30, 40, 30]); }
       this.ui.feed.prepend(line);
       setTimeout(() => line.remove(), 5000);
@@ -224,8 +344,10 @@ export class MatchView {
     }
     this.frame.draw(g, dt, dpr, { box, color: lockColor, label, hp, locked: !!this.lock?.match, sh });
     drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom, aim.k);
+    if (this.nades && !this.nadeHeld) this.range.draw(g, sw, sh, dpr, this.weapon.aimRadius * Math.min(sw, sh));
 
     drawHitmark(g, sw, sh, dpr, 1 - (t - this.hitmarkT) / 250);
+    this.nades?.draw(g, sw, sh, dpr);
     this.numbers.draw(g, t, dpr);
     drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 450);
 

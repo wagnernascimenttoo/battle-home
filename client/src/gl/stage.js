@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Particles } from './particles.js';
 import { quality } from '../quality.js';
 
+export const FLOOR_Y = -1.5; // altura média do celular na mão
 const tint = new THREE.Color();
 
 // mundo do giroscópio (x leste, y norte, z cima) -> three (y cima, -z norte)

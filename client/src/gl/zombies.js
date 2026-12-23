@@ -4,12 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { glowTexture } from './geo.js';
+import { FLOOR_Y } from './stage.js';
 import magro from '../assets/zumbi_magro.glb?url';
 import mulher from '../assets/zumbi_mulher.glb?url';
 import terno from '../assets/zumbi_terno.glb?url';
 
 const URLS = { magro, mulher, terno };
-export const FLOOR_Y = -1.5; // altura média do celular na mão
 const DEATH_MS = 3200;
 const FADE_MS = 700;
 

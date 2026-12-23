@@ -210,3 +210,21 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 .skin b { font-size: 12px; line-height: 1.2; min-height: 2.4em; }
 .skin small { font-size: 12px; color: var(--warn); }
 .skin.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+
+/* ---------- granada ---------- */
+.nade { width: 64px; height: 64px; right: calc(var(--r) + 132px); bottom: calc(var(--b) + 4px); }
+.nade .pin { fill: none; stroke: #fff; stroke-width: 3; }
+.nade i { position: absolute; right: -4px; top: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #fff; color: #0b0f1a; font: 800 13px/22px system-ui, sans-serif; text-align: center; pointer-events: none; }
+.nade.empty { opacity: 0.4; }
+.nade-held .nade .face { fill: rgba(190,38,26,0.85); }
+.nade-held .nade .track { stroke: #ff8a7d; }
+/* soltar o dedo aqui guarda a granada */
+.nade-cancel { position: absolute; width: 56px; height: 56px; right: calc(var(--r) + 136px); bottom: calc(var(--b) + 176px); border-radius: 50%; background: rgba(6,9,16,0.7); border: 2px solid rgba(255,255,255,0.5); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.nade-cancel svg { width: 26px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.nade-held .nade-cancel { opacity: 1; }
+.nade-cancel.over { background: #fff; }
+.nade-cancel.over svg { stroke: #0b0f1a; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .nade { width: 60px; height: 60px; right: calc(var(--r) + 36px); bottom: calc(var(--b) + 146px); }
+  .nade-cancel { right: calc(var(--r) + 150px); bottom: calc(var(--b) + 190px); }
+}

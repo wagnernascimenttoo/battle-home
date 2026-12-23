@@ -135,3 +135,22 @@ export function isValidSignature(sig) {
   return Array.isArray(sig) && sig.length === SIG_BINS &&
     sig.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1);
 }
+
+// --- Granada -----------------------------------------------------------------
+// Cada jogador tem `count` por onda (solo) ou por partida (com amigos). Distâncias em metros.
+// Raio e queda de dano seguem a HE do CS, em escala: lá são 98 de dano e 350 unidades
+// (1 unidade = 1 polegada, ou seja, 8,9 m), o que cobriria uma casa inteira.
+const CS_RADIUS = 350 * 0.0254;
+export const GRENADE = {
+  id: 'grenade', name: 'Granada', count: 3, cooldownMs: 900, fuseMs: 450,
+  solo: { damage: 180, radius: CS_RADIUS * 0.5, min: 2, max: 12 },    // 4,4 m
+  match: { damage: 98, radius: CS_RADIUS * 0.34, min: 1.5, max: 8 },  // 3,0 m: um cômodo
+};
+export const BLAST_CORE = 1 / 3; // até este ponto do raio o dano ainda passa de 60%
+
+// Queda gaussiana com sigma = raio / 3, a mesma curva do CS.
+export function blastDamage(spec, dist) {
+  if (!(dist >= 0) || dist > spec.radius) return 0;
+  const s = spec.radius / 3;
+  return Math.round(spec.damage * Math.exp((-dist * dist) / (2 * s * s)));
+}

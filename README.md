@@ -46,6 +46,14 @@ As moedas são ganhas jogando: por partida, por eliminação, por vitória e por
 | Trovão X2 | Escopeta (mira larga, perde dano à distância) | 60 | 70/min | 6 | ◆ 700 |
 | Lança R7 | Fuzil (mira precisa) | 34 | 273/min | 20 | ◆ 900 |
 
+### Granadas e medidor de distância
+
+São 3 granadas por onda no solo e 3 por partida com amigos. Toque rápido no botão arremessa na hora. Segurar mostra a linha do arremesso e a área da explosão: mexa o celular (ou o dedo) para escolher o ponto e solte para arremessar. Soltar sobre o **X** guarda a granada. Com a mira em um inimigo, a granada vai até ele, e nos drones explode no ar.
+
+O dano segue a curva da granada do CS, com o raio reduzido para caber em casa: 4,4 m no solo e 3,0 m com amigos. A granada não fere quem a jogou nem aliados.
+
+Sob a mira aparece a distância do alvo. Nos inimigos virtuais ela é exata. Em pessoas (tamanho do tronco na câmera) e no chão (inclinação do celular, supondo 1,5 m de altura) é uma estimativa, marcada com "≈".
+
 ### Inimigos do modo solo
 
 | Drone | Comportamento |
@@ -131,6 +139,7 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 - Uma luz muito diferente entre o escaneamento e a partida reduz a precisão.
 - O cliente ainda pode forjar um histograma: o anti-trapaça é para jogar com amigos, não para torneios.
 - O modo solo usa só rotação (3DOF): andar pela sala não aproxima nem afasta os inimigos, e zumbis atravessam paredes e móveis (o Safari do iPhone não tem WebXR).
+- **A granada contra pessoas usa distância estimada.** Só atinge quem a câmera de quem jogou viu no último segundo antes da explosão, e não sabe se há parede no meio.
 - As moedas ficam salvas no aparelho. Para loja ou compras de verdade, precisam ir para o servidor, com contas.
 - O desempenho em celulares reais ainda não foi medido. Ligue **Ajustes > Mostrar quadros por segundo** para ver.
 - Sem giroscópio, a mira perde precisão diante de parede lisa, no escuro ou andando muito: ela depende do que a câmera vê.
@@ -140,7 +149,8 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 - [ ] Medir FPS da IA e latência em aparelhos reais (Android e iPhone)
 - [ ] Identificação mais robusta: segmentação + embedding de aparência, com calibração de luz
 - [ ] Contas e moedas no servidor
-- [ ] Granadas, power-ups e acessórios de armas
+- [ ] Power-ups e acessórios de armas
+- [ ] Conferir com trena a distância estimada das pessoas
 - [ ] Empacotar para as lojas com Capacitor
 
 ## Licença

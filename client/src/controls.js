@@ -4,7 +4,7 @@ import { quality, setText } from './quality.js';
 import { profile } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
-const el = { hp: $('hud-hp'), bar: $('hud-hpbar'), ammo: $('hud-ammo'), mag: $('hud-mag'), fire: $('btn-fire'), aim: $('btn-aim'), reload: $('btn-reload'), perf: $('hud-perf'), left: $('fire-left') };
+const el = { hp: $('hud-hp'), bar: $('hud-hpbar'), ammo: $('hud-ammo'), mag: $('hud-mag'), fire: $('btn-fire'), aim: $('btn-aim'), reload: $('btn-reload'), perf: $('hud-perf'), left: $('fire-left'), nade: $('btn-nade'), nades: $('hud-nades') };
 const ARC = 2 * Math.PI * 46; // perímetro do anel do botão de atirar (viewBox 100)
 
 const shown = {};
@@ -32,6 +32,14 @@ export function setAmmo(ammo, magazine, reloadMs) {
     el.reload.style.setProperty('--reload', `${reloadMs}ms`);
     for (const b of [el.fire, el.reload]) b.classList.toggle('busy', reloadMs > 0);
   }
+}
+
+export function setNades(left, held) {
+  if (changed('nades', left)) {
+    setText(el.nades, String(left));
+    el.nade.classList.toggle('empty', left <= 0);
+  }
+  if (changed('nadeHeld', held)) el.nade.parentElement.classList.toggle('nade-held', held);
 }
 
 let perfAt = 0;

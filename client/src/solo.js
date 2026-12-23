@@ -1,11 +1,14 @@
 // Modos solo: ondas de drones ou de zumbis ao redor do jogador (360°), chefe a cada 5 ondas.
 import * as THREE from 'three';
-import { WEAPONS } from '@shared/rules.js';
+import { WEAPONS, GRENADE, blastDamage } from '@shared/rules.js';
 import { Orientation, dirFromAngles, offscreenAngle, screenFov } from './orientation.js';
 import { FrameSensor } from './frames.js';
 import { aim } from './aim.js';
 import { quality, fitCanvas, setText } from './quality.js';
 import { DamageNumbers } from './damage.js';
+import { Grenades } from './grenades.js';
+import { Rangefinder } from './rangefinder.js';
+import { blastDistance } from './throw.js';
 import { DRONES, ZOMBIES, droneWave, zombieWave, waveHp, isBossWave, damageFor, segmentDistance } from './waves.js';
 import { DroneModel, Beam, warmDrones } from './gl/drones.js';
 import { ZombieModel, warmZombies } from './gl/zombies.js';
@@ -80,6 +83,8 @@ class Drone {
     const crit = !!eye && Math.hypot(eye.x - cx, eye.y - cy) <= (0.13 * this.def.size / this.dist) * view.f;
     return { gap: Math.hypot(p.x - cx, p.y - cy) - (this.def.size * 0.5 / this.dist) * view.f - tol, crit };
   }
+
+  get body() { return { point: this.pos, width: this.def.size * 0.4, air: true, enemy: true, ref: this }; }
 
   anchor(out) { return out.copy(this.pos).setY(this.pos.y + this.def.size * 0.25); }
 
@@ -175,6 +180,8 @@ class Zombie {
     return Number.isFinite(gap) ? { gap: gap - tol, crit: false } : null;
   }
 
+  get body() { return { point: this.model.root.position, height: 1.65 * this.def.scale, width: 0.2 * this.def.scale, enemy: true, ref: this }; }
+
   anchor(out) { return this.model.bone('head', out).setY(out.y + 0.25 * this.def.scale); }
 
   onHit(point, { crit, damage }) {
@@ -229,6 +236,8 @@ export class SoloGame {
     this.enemies = [];
     this.falling = [];
     this.beams = [];
+    this.range = new Rangefinder();
+    this.nades = new Grenades({ stage, vm: this.vm, spec: GRENADE.solo, targets: () => this.enemies.map((e) => e.body), onBoom: (at) => this.blast(at) });
     this.reset();
   }
 
@@ -240,6 +249,8 @@ export class SoloGame {
     this.beams = [];
     this.queue = [];
     this.numbers.clear();
+    this.nades.reset();
+    this.range.reset();
     this.hp = 100;
     this.wave = 0;
     this.score = 0;
@@ -257,7 +268,9 @@ export class SoloGame {
   // Chamar antes de start(), com a tela de carregamento à frente.
   async prepare() {
     this.vm?.setVisible(true);
-    await this.stage.warm(warmed.has(this.mode) ? [] : this.kind.warm(), this.vm ? [this.vm.parts.casing.clone()] : []);
+    await this.nades.load();
+    const nade = this.nades.warm();
+    await this.stage.warm([...(warmed.has(this.mode) ? [] : this.kind.warm()), ...nade.world], [...(this.vm ? [this.vm.parts.casing.clone()] : []), ...nade.view]);
     warmed.add(this.mode);
     this.vm?.setVisible(false);
   }
@@ -284,6 +297,7 @@ export class SoloGame {
     this.vm?.setVisible(false);
     aim.clear(this.video);
     this.reset();
+    this.nades.dispose();
     this.stage.clear();
   }
 
@@ -296,6 +310,7 @@ export class SoloGame {
 
   spawnWave(t) {
     this.wave++;
+    this.nades.refill();
     const boss = isBossWave(this.wave);
     const baseAz = this.ori.heading();
     // o primeiro aparece à frente; o resto se espalha em 360°
@@ -343,8 +358,10 @@ export class SoloGame {
     return dist < radius || Math.acos(Math.max(-1, Math.min(1, cos))) < half + Math.atan(radius / dist);
   }
 
+  get nadeHeld() { return this.nades.held; }
+
   fire() {
-    if (!this.running) return;
+    if (!this.running || this.nadeHeld) return;
     const t = performance.now();
     const w = this.weapon;
     if (this.reloadUntil > t || t - this.lastShot < w.fireIntervalMs) return;
@@ -368,12 +385,28 @@ export class SoloGame {
     if (this.ammo === 0) this.reload(w.viewModel ? 260 : 0);
   }
 
+  // Explosão: atinge todos na área, mais fraca perto da borda.
+  blast(at) {
+    const t = performance.now();
+    let kills = 0;
+    for (const e of [...this.enemies]) {
+      const dmg = blastDamage(GRENADE.solo, blastDistance(at, e.body));
+      if (!dmg) continue;
+      this.wound(e, dmg, false, e.anchor(new THREE.Vector3()), t);
+      if (e.hp <= 0) kills++;
+    }
+    if (kills > 1) this.banner(`${kills} abatidos com uma granada`);
+  }
+
   damage(e, crit, t) {
-    const dmg = damageFor(this.weapon, e.dist, crit);
-    e.hp -= dmg;
-    const kill = e.hp <= 0;
     // ponto de impacto: no eixo da mira, à distância do alvo
     const point = new THREE.Vector3(0, 0, -Math.max(0.6, e.dist - 0.25)).applyMatrix4(this.stage.camera.matrixWorld);
+    this.wound(e, damageFor(this.weapon, e.dist, crit), crit, point, t);
+  }
+
+  wound(e, dmg, crit, point, t) {
+    e.hp -= dmg;
+    const kill = e.hp <= 0;
     const at = e.anchor(new THREE.Vector3());
     this.numbers.add(dmg, () => this.view().project(at), t, { crit, kill });
     this.hitmarkT = t;
@@ -448,6 +481,9 @@ export class SoloGame {
     this.stage.setOrientation(R);
     this.update(dt, t);
     if (!this.running) return;
+    this.nades.update(dt, t);
+    this.range.update(dt, t, this.nades.range());
+    if (!this.running) return;
     this.vm?.update(dt, t, R, aim.k);
     this.stage.render(dt);
     this.draw(t, R);
@@ -466,12 +502,15 @@ export class SoloGame {
       if (a) drawBars(g, a, (e.def.boss ? 0.9 : 0.45) / e.dist * view.f, e, dpr);
     }
     drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.lastShot < 60, null, this.bloom, aim.k);
+    if (!this.nadeHeld) this.range.draw(g, sw, sh, dpr, this.weapon.aimRadius * Math.min(sw, sh));
     drawHitmark(g, sw, sh, dpr, 1 - (t - (this.hitmarkT ?? -1e9)) / 250, this.hitmarkKill);
+    this.nades.draw(g, sw, sh, dpr);
     this.numbers.draw(g, t, dpr);
     drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 400);
 
     this.ui.setHp(this.hp);
     this.ui.setAmmo(this.ammo, this.weapon.magazine, this.reloadUntil > t ? this.weapon.reloadMs : 0);
+    this.ui.setNades(this.nades.left, this.nades.held);
     const left = this.enemies.length + this.queue.length;
     setText(this.ui.info, `Onda ${this.wave} · ${Math.round(this.score)} pts · ${left} ${this.kind.noun}${this.ori.hasSensor ? '' : ' · arraste para olhar'}`);
     this.ui.setPerf(() => `mira: ${{ gyro: 'giroscópio', visual: 'câmera', drag: 'toque' }[this.ori.source]}`);

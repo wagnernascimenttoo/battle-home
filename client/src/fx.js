@@ -124,6 +124,33 @@ function tone({ freq = 440, to = freq, dur = 0.1, type = 'square', vol = 0.15, n
   } catch { /* ignora */ }
 }
 
+function explosion(dist = 4) {
+  if (!profile.settings.sound) return;
+  try {
+    const a = audio(), t = a.currentTime, near = 1 / Math.max(1, dist / 4), dur = 1.5;
+    const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = buf;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1200 + 5000 * near, t);
+    f.frequency.exponentialRampToValueAtTime(90, t + dur * 0.8);
+    g.gain.setValueAtTime(0.35 + 0.6 * near, t);
+    g.gain.exponentialRampToValueAtTime(0.18, t + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f).connect(g).connect(output(a));
+    src.start(t);
+    const o = a.createOscillator(), og = a.createGain();
+    o.frequency.setValueAtTime(130, t);
+    o.frequency.exponentialRampToValueAtTime(32, t + 0.45);
+    og.gain.setValueAtTime(0.4 + 0.5 * near, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    o.connect(og).connect(output(a));
+    o.start(t);
+    o.stop(t + 0.6);
+  } catch { /* ignora */ }
+}
+
 const SHOT = {
   deagle: () => sample('deagle', { freq: 1600, dur: 0.35, noise: true, vol: 0.5 }, 0.03),
   m4: () => sample('m4', { freq: 2200, dur: 0.12, noise: true, vol: 0.35 }, 0.025),
@@ -146,6 +173,11 @@ export const sfx = {
   empty: () => tone({ freq: 220, dur: 0.05, type: 'square', vol: 0.08 }),
   reload: () => { tone({ freq: 500, dur: 0.05, vol: 0.08 }); setTimeout(() => tone({ freq: 700, dur: 0.05, vol: 0.08 }), 150); },
   boom: () => tone({ freq: 900, dur: 0.5, noise: true, vol: 0.35 }),
+  // granada: pino, arremesso, quique e explosão (mais abafada e fraca quanto mais longe)
+  pin: () => { tone({ freq: 3400, dur: 0.05, noise: true, vol: 0.3 }); setTimeout(() => tone({ freq: 2600, to: 1900, dur: 0.06, type: 'triangle', vol: 0.10 }), 55); },
+  toss: () => tone({ freq: 700, dur: 0.22, noise: true, vol: 0.3 }),
+  clink: () => { tone({ freq: 2100, to: 1500, dur: 0.07, type: 'triangle', vol: 0.12 }); setTimeout(() => tone({ freq: 1700, to: 1200, dur: 0.06, type: 'triangle', vol: 0.07 }), 170); },
+  explosion,
   wave: () => tone({ freq: 300, to: 900, dur: 0.4, type: 'triangle', vol: 0.15 }),
 };
 
