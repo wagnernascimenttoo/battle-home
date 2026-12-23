@@ -4,7 +4,9 @@
 
 ![Telas do Battle Home: início, sala, escaneamento, partida e modo solo](docs/screenshots.jpg)
 
-> Protótipo jogável (v0.1). Feito como PWA: abre por um link e pode ser instalado na tela inicial do Android e do iPhone.
+![Desert Eagle em primeira pessoa, zumbis e drones 3D](docs/v0.2.jpg)
+
+> Protótipo jogável (v0.2). Feito como PWA: abre por um link e pode ser instalado na tela inicial do Android e do iPhone.
 
 ---
 
@@ -19,6 +21,7 @@ Também dá para jogar sozinho: drones hostis surgem ao seu redor, em 360°, e v
 | Modo | Jogadores | Como se vence |
 |---|---|---|
 | **Solo: drones** | 1 | Sobreviver ao máximo de ondas. A cada 5 ondas aparece um chefe |
+| **Solo: zumbis** | 1 | Sobreviver às hordas. Tiro na cabeça vale dano crítico. Chefe a cada 5 ondas |
 | **Todos contra todos** | 2 a 4 | Primeiro a 10 eliminações, ou quem tiver mais ao fim de 5 minutos |
 | **Equipes (Alfa × Bravo)** | 2 a 6 (até 3v3) | Primeiro time a 15 eliminações, sem fogo amigo |
 
@@ -70,12 +73,12 @@ Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se
 
 | Parte | Implementação |
 |---|---|
-| App | PWA com Vite, JavaScript puro, Canvas 2D, WebAudio (sons sintetizados, sem arquivos) |
+| App | PWA com Vite, JavaScript puro, three.js (arma, drones e zumbis em 3D), Canvas 2D para o HUD, WebAudio (sons sintetizados e o disparo gravado da Desert Eagle) |
 | Detecção de pessoas | [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) (modelo *lite*), até 4 pessoas, GPU com fallback para CPU |
 | Quem foi atingido | No escaneamento, o tronco de cada jogador vira um histograma de cor HSV de 28 faixas. No disparo, o celular envia o histograma do que está sob a mira. **O servidor** compara com as assinaturas e decide o alvo (coeficiente de Bhattacharyya, com nota mínima e margem sobre o segundo colocado) |
 | Multijogador | Servidor Node.js + WebSocket (`ws`), autoritativo, com reconexão automática na mesma sala |
 | Anti-trapaça (básico) | O servidor controla cadência, munição, recarga, vida, proteção de respawn e a escolha do alvo, e limita mensagens por segundo |
-| Modo solo | Giroscópio 3DOF (`DeviceOrientation`) projetando os drones na imagem da câmera. No computador, arraste o mouse para olhar |
+| Modo solo | Giroscópio 3DOF (`DeviceOrientation`) projetando os inimigos na imagem da câmera. No computador, arraste o mouse para olhar |
 | Offline | Service worker guarda o app, a IA e o modelo depois do primeiro acesso |
 
 ### Estrutura
@@ -86,7 +89,9 @@ server/game.js        salas e partidas: a autoridade do jogo, sem I/O e com test
 server/server.js      HTTP estático + WebSocket
 client/src/vision.js  IA de pose e extração da assinatura
 client/src/match.js   tela de partida multijogador
-client/src/solo.js    modo solo e drones
+client/src/solo.js    modos solo: drones e zumbis
+client/src/waves.js   regras das ondas e do dano, sem tela e com testes
+client/src/gl/        3D: palco, arma em primeira pessoa, drones, zumbis
 client/src/main.js    interface e fluxo das telas
 test/                 testes das regras do servidor
 ```
@@ -120,7 +125,7 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 - **Roupas parecidas confundem a identificação.** O jogo avisa no escaneamento quando duas roupas passam de 80% de semelhança. A solução prática são camisetas ou coletes de cores bem diferentes.
 - Uma luz muito diferente entre o escaneamento e a partida reduz a precisão.
 - O cliente ainda pode forjar um histograma: o anti-trapaça é para jogar com amigos, não para torneios.
-- O modo solo usa só rotação (3DOF): os drones giram com você, mas não ficam ancorados no chão (o Safari do iPhone não tem WebXR).
+- O modo solo usa só rotação (3DOF): andar pela sala não aproxima nem afasta os inimigos, e zumbis atravessam paredes e móveis (o Safari do iPhone não tem WebXR).
 - As moedas ficam salvas no aparelho. Para loja ou compras de verdade, precisam ir para o servidor, com contas.
 - O desempenho da IA em celulares reais ainda não foi medido.
 
@@ -134,4 +139,4 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 
 ## Licença
 
-[MIT](LICENSE)
+Código: [MIT](LICENSE). Modelos e sons têm origem e licença próprias: ver [CREDITOS.md](CREDITOS.md).

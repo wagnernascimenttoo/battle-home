@@ -26,8 +26,10 @@ export function stopCamera(video) {
 export async function requestMotionPermission() {
   const D = window.DeviceOrientationEvent;
   if (D && typeof D.requestPermission === 'function') {
-    const r = await D.requestPermission();
-    return r === 'granted';
+    const orientation = D.requestPermission();
+    // acelerômetro (passos balançam a arma): opcional, pedido no mesmo toque
+    window.DeviceMotionEvent?.requestPermission?.().catch(() => {});
+    return (await orientation) === 'granted';
   }
   return 'DeviceOrientationEvent' in window;
 }

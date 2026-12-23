@@ -4,9 +4,8 @@ import { profile, save, addCoins, buy, equip } from './profile.js';
 import { Net } from './net.js';
 import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
-import { SoloGame } from './solo.js';
 import { MatchView } from './match.js';
-import { unlockAudio, flash } from './fx.js';
+import { unlockAudio, flash, sfx } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -74,27 +73,55 @@ function requireName() {
   return n;
 }
 
-$('go-solo').addEventListener('click', async () => {
+// O 3D (three.js, arma, zumbis) só é baixado quando a pessoa entra num jogo.
+let view3d = null;
+function loadView3D() {
+  view3d ??= (async () => {
+    const [{ Stage }, { ViewModel }] = await Promise.all([import('./gl/stage.js'), import('./gl/viewmodel.js')]);
+    const stage = new Stage($('stage'), video);
+    const viewModel = await ViewModel.create(stage.view, { onReloadStep: sfx.reloadStep });
+    viewModel.setVisible(false);
+    return { stage, viewModel };
+  })().catch((e) => { view3d = null; throw e; });
+  return view3d;
+}
+
+async function startSolo(mode) {
   unlockAudio();
   const motion = await requestMotionPermission().catch(() => false);
-  await openCam('solo');
-  state.solo = new SoloGame({
-    canvas: overlay,
-    ui: { ...hud, info: hud.info },
-    onEnd: (r) => {
-      closeCam();
-      addCoins(r.coins);
-      $('res-title').textContent = `Você caiu na onda ${r.wave}`;
-      $('res-body').innerHTML = `<p>${r.kills} drones abatidos · ${r.score} pontos</p><p>Recorde: onda ${profile.stats.soloBestWave}</p>`;
-      $('res-coins').textContent = r.coins;
-      state.lastResultsFrom = 'solo';
-      show('results');
-    },
-  });
-  $('hud-weapon').textContent = state.solo.weapon.name;
-  state.solo.start();
-  if (!motion) state.solo.banner('Sem giroscópio: arraste a tela para olhar em volta', 3500);
-});
+  let game;
+  try {
+    await openCam('solo');
+    $('cam-loading').style.display = '';
+    $('cam-loading').textContent = mode === 'zombies' ? 'Acordando os zumbis…' : 'Montando os drones…';
+    const [{ SoloGame }, { stage, viewModel }] = await Promise.all([
+      import('./solo.js'), loadView3D(),
+      mode === 'zombies' ? import('./gl/zombies.js').then((m) => m.loadZombies()) : null,
+    ]);
+    if (state.camMode !== 'solo') return; // saiu durante o carregamento
+    game = new SoloGame({ canvas: overlay, ui: hud, stage, viewModel, mode, onEnd: showSoloResults });
+  } catch (e) {
+    if (state.camMode === 'solo') $('cam-loading').textContent = `Erro: ${e.message}`;
+    return;
+  }
+  $('cam-loading').style.display = 'none';
+  state.solo = game;
+  $('hud-weapon').textContent = game.weapon.name;
+  game.start();
+  if (!motion) game.banner('Sem giroscópio: arraste a tela para olhar em volta', 3500);
+}
+
+function showSoloResults(r) {
+  closeCam();
+  addCoins(r.coins);
+  $('res-title').textContent = `Você caiu na onda ${r.wave}`;
+  $('res-body').innerHTML = `<p>${r.kills} ${r.noun} abatidos · ${r.crits} críticos · ${r.score} pontos</p><p>Recorde: onda ${r.best}</p>`;
+  $('res-coins').textContent = r.coins;
+  state.lastResultsFrom = r.mode;
+  show('results');
+}
+$('go-solo').addEventListener('click', () => startSolo('drones'));
+$('go-zombies').addEventListener('click', () => startSolo('zombies'));
 
 async function createRoom(mode) {
   const n = requireName();
@@ -228,8 +255,9 @@ fireBtn.addEventListener('pointerdown', (e) => {
   fireBtn.setPointerCapture(e.pointerId);
   if (state.solo) {
     state.solo.fire();
+    // a Desert Eagle já tem o clarão do cano; as outras piscam a tela
+    if (!profile.settings.reduceFlashes && !state.solo.weapon.viewModel) flash(hud.flashEl);
     if (state.solo.weapon.id === 'smg') state.soloAuto = setInterval(() => state.solo?.fire(), 50);
-    if (!profile.settings.reduceFlashes) flash(hud.flashEl);
   } else match.pressTrigger(true);
 });
 const release = () => { clearInterval(state.soloAuto); match.pressTrigger(false); };
@@ -254,6 +282,10 @@ async function enterMatch() {
   const me = state.room.players.find((p) => p.id === state.meId);
   $('hud-weapon').textContent = WEAPONS[me?.weapon]?.name ?? '';
   match.setRoom(state.room, state.meId);
+  // sem WebGL a partida continua, só sem a arma na tela
+  const v = await loadView3D().catch(() => null);
+  if (state.camMode !== 'match') return;
+  match.setView(v?.stage ?? null, v?.viewModel ?? null);
   match.start();
   match.toast('VALENDO!');
 }
@@ -280,7 +312,7 @@ function showMatchResults(ev) {
 }
 
 $('res-again').addEventListener('click', () => {
-  if (state.lastResultsFrom === 'solo') $('go-solo').click();
+  if (state.lastResultsFrom === 'drones' || state.lastResultsFrom === 'zombies') startSolo(state.lastResultsFrom);
   else if (state.room) {
     if (state.room.hostId === state.meId) net.send({ t: 'lobby' });
     show('lobby');

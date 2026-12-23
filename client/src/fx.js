@@ -1,5 +1,6 @@
-// Som sintetizado (WebAudio, sem arquivos), vibração e flashes respeitando as configurações.
+// Som (WebAudio: sintetizado, mais o disparo gravado da Desert Eagle), vibração e flashes respeitando as configurações.
 import { profile } from './profile.js';
+import deagleUrl from './assets/desert-eagle.mp3?url';
 
 let ctx = null;
 function audio() {
@@ -8,7 +9,68 @@ function audio() {
   return ctx;
 }
 
-export function unlockAudio() { try { audio(); } catch { /* sem áudio */ } }
+// Som gravado: decodifica uma vez, corta o silêncio inicial (o MP3 tem ~50 ms, que
+// soariam como atraso no gatilho) e nivela o volume pelo pico.
+let deagle = null;
+async function loadDeagle() {
+  const res = await fetch(deagleUrl);
+  const buffer = await audio().decodeAudioData(await res.arrayBuffer());
+  const d = buffer.getChannelData(0);
+  let peak = 0, onset = 0;
+  for (const x of d) peak = Math.max(peak, Math.abs(x));
+  while (onset < d.length && Math.abs(d[onset]) < peak * 0.08) onset++;
+  return { buffer, offset: Math.max(0, onset / buffer.sampleRate - 0.002), gain: 0.85 / (peak || 1) };
+}
+
+let bus = null;
+function output(a) {
+  if (!bus) { bus = a.createDynamicsCompressor(); bus.connect(a.destination); }
+  return bus;
+}
+
+function deagleShot() {
+  if (!profile.settings.sound) return;
+  if (!deagle?.buffer) { tone({ freq: 1600, dur: 0.35, noise: true, vol: 0.5 }); return; }
+  const a = audio();
+  const src = a.createBufferSource(), g = a.createGain();
+  src.buffer = deagle.buffer;
+  src.playbackRate.value = 0.97 + Math.random() * 0.06; // tiros seguidos não soam idênticos
+  g.gain.value = deagle.gain;
+  src.connect(g).connect(output(a));
+  src.start(0, deagle.offset);
+}
+
+export function unlockAudio() {
+  try {
+    audio();
+    deagle ??= loadDeagle().then((s) => { deagle = s; }).catch(() => { deagle = null; });
+  } catch { /* sem áudio */ }
+}
+
+// Gemido: dente de serra grave por um filtro de "vogal" que abre e fecha.
+function groan(pitch = 1, vol = 0.6) {
+  if (!profile.settings.sound) return;
+  try {
+    const a = audio(), t = a.currentTime, dur = 0.9 + Math.random() * 0.5;
+    const o = a.createOscillator(), lfo = a.createOscillator(), depth = a.createGain(), f = a.createBiquadFilter(), g = a.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(92 * pitch, t);
+    o.frequency.linearRampToValueAtTime(70 * pitch, t + dur);
+    lfo.frequency.value = 21 + Math.random() * 8;
+    depth.gain.value = 9;
+    lfo.connect(depth).connect(o.frequency);
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(320, t);
+    f.frequency.linearRampToValueAtTime(720, t + dur * 0.4);
+    f.frequency.linearRampToValueAtTime(260, t + dur);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.4 * Math.min(1, vol), t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f).connect(g).connect(output(a));
+    o.start(t); lfo.start(t); o.stop(t + dur); lfo.stop(t + dur);
+  } catch { /* ignora */ }
+}
 
 function tone({ freq = 440, to = freq, dur = 0.1, type = 'square', vol = 0.15, noise = false }) {
   if (!profile.settings.sound) return;
@@ -43,6 +105,7 @@ function tone({ freq = 440, to = freq, dur = 0.1, type = 'square', vol = 0.15, n
 }
 
 const SHOT = {
+  deagle: deagleShot,
   pistol: () => tone({ freq: 1400, to: 300, dur: 0.12, type: 'sawtooth', vol: 0.12 }),
   smg: () => tone({ freq: 1800, to: 500, dur: 0.06, type: 'square', vol: 0.08 }),
   rifle: () => tone({ freq: 1100, to: 180, dur: 0.16, type: 'sawtooth', vol: 0.14 }),
@@ -52,6 +115,11 @@ const SHOT = {
 export const sfx = {
   shot: (w) => (SHOT[w] || SHOT.pistol)(),
   hit: () => tone({ freq: 900, to: 1400, dur: 0.08, type: 'triangle', vol: 0.15 }),
+  crit: () => { tone({ freq: 1500, to: 2300, dur: 0.12, type: 'triangle', vol: 0.22 }); tone({ freq: 2600, dur: 0.05, noise: true, vol: 0.12 }); },
+  groan,
+  thud: () => setTimeout(() => tone({ freq: 160, dur: 0.22, noise: true, vol: 0.5 }), 420),
+  // etapas da recarga em primeira pessoa: solta o carregador, encaixa, fecha o ferrolho
+  reloadStep: (i) => tone({ freq: [1800, 1100, 2600][i], dur: [0.05, 0.08, 0.10][i], noise: true, vol: [0.18, 0.35, 0.4][i] }),
   tag: () => { tone({ freq: 600, to: 1200, dur: 0.15, type: 'triangle', vol: 0.2 }); setTimeout(() => tone({ freq: 1200, to: 1800, dur: 0.2, type: 'triangle', vol: 0.2 }), 120); },
   hurt: () => tone({ freq: 200, to: 80, dur: 0.25, type: 'sawtooth', vol: 0.2 }),
   empty: () => tone({ freq: 220, dur: 0.05, type: 'square', vol: 0.08 }),

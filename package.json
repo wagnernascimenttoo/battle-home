@@ -1,6 +1,6 @@
 {
   "name": "battle-home",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Battle Home - laser tag em AR no navegador (PWA)",
@@ -17,7 +17,10 @@
   "devDependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "three": "^0.188.0",
     "vite": "^8.4.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

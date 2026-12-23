@@ -1,7 +1,8 @@
 // Tela de partida multijogador: câmera + IA + mira. O servidor decide os acertos.
 import { WEAPONS, MATCH, bestMatch } from '@shared/rules.js';
 import { Vision, coverTransform } from './vision.js';
-import { drawCrosshair } from './solo.js';
+import { drawCrosshair, drawHitmark, drawHurt } from './hud.js';
+import { DamageNumbers } from './damage.js';
 import { sfx, vibrate } from './fx.js';
 import { profile } from './profile.js';
 
@@ -16,17 +17,23 @@ export class MatchView {
     this.vision = vision;
     this.net = net;
     this.ui = ui; // { hp, ammo, info, feed, banner, dead, deadText, flashEl }
+    this.stage = null; // palco 3D e arma: opcionais, ver setView()
+    this.vm = null;
+    this.numbers = new DamageNumbers();
+    this.bloom = 0;
     this.room = null;
     this.meId = null;
     this.lock = null;
-    this.hitmarkT = 0;
-    this.hurtT = 0;
-    this.muzzleT = 0;
-    this.lastShotLocal = 0;
+    this.hitmarkT = -1e9;
+    this.hurtT = -1e9;
+    this.muzzleT = -1e9;
+    this.lastShotLocal = -1e9;
     this.running = false;
     this.triggerHeld = false;
     this.lastDetect = 0;
   }
+
+  setView(stage, viewModel) { this.stage = stage; this.vm = viewModel; }
 
   setRoom(room, meId) { this.room = room; this.meId = meId; }
 
@@ -36,6 +43,10 @@ export class MatchView {
 
   start() {
     this.running = true;
+    this.last = performance.now();
+    this.numbers.clear();
+    this.reloading = false;
+    this.vm?.start();
     this._raf = requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -43,6 +54,29 @@ export class MatchView {
     this.running = false;
     this.triggerHeld = false;
     cancelAnimationFrame(this._raf);
+    if (!this.vm) return;
+    this.vm.stop();
+    this.vm.setVisible(false);
+    this.stage.clear();
+  }
+
+  // A arma acompanha o servidor: some se o jogador caiu, recarrega quando ele manda.
+  renderView(t, dt) {
+    const me = this.me;
+    if (!this.vm || !me) return;
+    this.vm.setVisible(!!this.weapon.viewModel && me.alive);
+    if (me.reloading && !this.reloading) this.vm.reload(t, this.weapon.reloadMs);
+    this.reloading = me.reloading;
+    this.vm.update(dt, t);
+    this.stage.render(dt, t);
+  }
+
+  // Ponto da tela, em pixels, logo acima do tronco na mira (ou o centro).
+  hitPoint(pose) {
+    const { width: sw, height: sh } = this.canvas;
+    const q = pose && Vision.torsoQuad(pose);
+    if (!q) return { x: sw / 2, y: sh / 2 };
+    return this.aimNorm(sw, sh).tf.toScreen((q[0].x + q[1].x) / 2, Math.min(q[0].y, q[1].y));
   }
 
   // Raio de tolerância da arma convertido para coordenadas normalizadas do vídeo
@@ -85,16 +119,22 @@ export class MatchView {
     this.net.fire(lock?.sig ?? null);
     me.ammo--; // previsão local; o servidor corrige no próximo estado
     this.muzzleT = t;
+    this.bloom = 1;
+    this.shotPoint = this.hitPoint(lock?.pose);
+    if (w.viewModel) this.vm?.fire(t, { last: me.ammo <= 0 });
     sfx.shot(w.id);
-    vibrate(15);
+    vibrate(w.id === 'deagle' ? 35 : 15);
   }
 
   onFireResult(r) {
     switch (r.result) {
-      case 'hit':
+      case 'hit': {
+        const p = this.shotPoint ?? this.hitPoint();
         this.hitmarkT = performance.now();
+        this.numbers.add(r.damage, () => p, this.hitmarkT);
         sfx.hit();
         break;
+      }
       case 'unidentified': this.toast('Alvo não identificado'); break;
       case 'friendly': this.toast(`Aliado: ${this.name(r.targetId)}`); break;
       case 'protected': this.toast('Alvo com proteção de respawn'); break;
@@ -136,6 +176,10 @@ export class MatchView {
       this.vision.update(this.video);
     }
     if (this.triggerHeld && this.weapon.id === 'smg') this.tryFire();
+    const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
+    this.last = t;
+    this.bloom = Math.max(0, this.bloom - dt * 4);
+    this.renderView(t, dt);
     this.draw(t);
     this._raf = requestAnimationFrame((tt) => this.loop(tt));
   }
@@ -183,26 +227,11 @@ export class MatchView {
     } else if (this.lock) {
       lockColor = '#f5a524'; // pessoa na mira, mas não identificada
     }
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor);
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom);
 
-    // marcador de acerto
-    const hm = Math.max(0, 1 - (t - this.hitmarkT) / 250);
-    if (hm > 0) {
-      g.strokeStyle = `rgba(255,255,255,${hm})`;
-      g.lineWidth = 3 * dpr;
-      const s = 18 * dpr, cx = sw / 2, cy = sh / 2;
-      for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        g.beginPath(); g.moveTo(cx + dx * s * 0.5, cy + dy * s * 0.5); g.lineTo(cx + dx * s * 1.2, cy + dy * s * 1.2); g.stroke();
-      }
-    }
-    const hurtA = Math.max(0, 1 - (t - this.hurtT) / 450);
-    if (hurtA > 0) {
-      const grd = g.createRadialGradient(sw / 2, sh / 2, sh * 0.25, sw / 2, sh / 2, sh * 0.7);
-      grd.addColorStop(0, 'rgba(255,0,60,0)');
-      grd.addColorStop(1, `rgba(255,0,60,${(profile.settings.reduceFlashes ? 0.25 : 0.55) * hurtA})`);
-      g.fillStyle = grd;
-      g.fillRect(0, 0, sw, sh);
-    }
+    drawHitmark(g, sw, sh, dpr, 1 - (t - this.hitmarkT) / 250);
+    this.numbers.draw(g, t, dpr);
+    drawHurt(g, sw, sh, 1 - (t - this.hurtT) / 450);
 
     const me = this.me;
     if (me && this.room) {

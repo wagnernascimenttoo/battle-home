@@ -34,6 +34,7 @@ h2 { margin: 0; }
 .btn { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; }
 .btn:disabled { opacity: 0.4; cursor: default; }
 .btn.primary { background: var(--acc); color: #04120d; border-color: transparent; }
+.btn.primary.zombie { background: #b7d36b; color: #141a05; }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 10px; font-size: 14px; }
 .btn.small.on { border-color: var(--acc); color: var(--acc); }
@@ -65,6 +66,7 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 .screen.cam.active { display: block; }
 #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #video.mirror { transform: scaleX(-1); }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .flash { position: absolute; inset: 0; pointer-events: none; transition: background 60ms, box-shadow 120ms; }
 .hud { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 12px; pointer-events: none; }
@@ -77,13 +79,13 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 .ammo { margin-right: auto; display: flex; flex-direction: column; text-shadow: 0 1px 3px #000; }
 .ammo span { font-size: 12px; color: var(--dim); }
 .ammo b { font-size: 28px; font-variant-numeric: tabular-nums; }
-.reload { width: 56px; height: 56px; border-radius: 50%; font-size: 22px; background: rgba(0,0,0,0.5); }
-.fire { width: 96px; height: 96px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.85); background: radial-gradient(circle, var(--hot) 0 45%, rgba(255,61,127,0.35) 46%); touch-action: none; cursor: pointer; }
+.reload { position: absolute; right: 32px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 108px); padding: 0; width: 56px; height: 56px; border-radius: 50%; font-size: 22px; background: rgba(0,0,0,0.5); }
+.fire { flex: none; width: 96px; height: 96px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.85); background: radial-gradient(circle, var(--hot) 0 45%, rgba(255,61,127,0.35) 46%); touch-action: none; cursor: pointer; }
 .fire:active { transform: scale(0.94); }
 .feed { position: absolute; top: 90px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; pointer-events: none; }
 .feed div { background: rgba(0,0,0,0.55); padding: 4px 8px; border-radius: 6px; }
 .feed div.mine { color: var(--acc); }
-.banner { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); font-weight: 900; font-size: 20px; text-align: center; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,0.55); opacity: 0; transition: opacity 200ms; pointer-events: none; max-width: 90%; }
+.banner { position: absolute; top: 21%; left: 50%; transform: translate(-50%, -50%); font-weight: 900; font-size: 20px; text-align: center; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,0.55); opacity: 0; transition: opacity 200ms; pointer-events: none; max-width: 90%; }
 .banner.show { opacity: 1; }
 .dead { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(40,0,15,0.7); pointer-events: none; }
 .dead.show { display: flex; }
