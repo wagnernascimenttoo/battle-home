@@ -69,7 +69,7 @@ export class WeaponPreview {
     if (!this.touched) this.angle = SIDE + Math.sin(t / 1800) * 0.45; // balança até a pessoa girar
     if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.renderer.setSize(w, h, false); }
     this.camera.aspect = w / h;
-    this.camera.position.z = (this.size * 0.56) / (Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect);
+    this.camera.position.z = (this.size * 0.56) / (Math.tan((this.camera.fov * Math.PI) / 360) * Math.min(this.camera.aspect, 1.75));
     this.camera.updateProjectionMatrix();
     this.turn.rotation.set(this.tilt, this.angle, 0);
     this.renderer.render(this.scene, this.camera);

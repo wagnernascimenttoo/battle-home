@@ -118,7 +118,7 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 .fire.busy .cap, .fire.empty .cap { opacity: 0.45; }
 @keyframes kick { 0% { transform: scale(0.84); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
-.reload { width: 66px; height: 66px; right: calc(var(--r) + 100px); bottom: calc(var(--b) + 92px); }
+.reload { width: 72px; height: 72px; right: calc(var(--r) + 24px); bottom: calc(var(--b) + 132px); }
 .reload .ring { stroke: var(--acc); stroke-width: 6; stroke-dasharray: 0 100; opacity: 0; }
 .reload:active .glyph { opacity: 0.6; }
 .reload.low:not(.busy) .disc { fill: rgba(150,88,0,0.85); }
@@ -131,8 +131,8 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
 .scan { display: none; }
 .cam[data-mode="scan"] .scan { display: block; }
 .cam[data-mode="scan"] #hud-game, .cam[data-mode="scan"] .status { display: none; }
-.ghost { position: absolute; top: 8%; left: 50%; height: 56%; transform: translateX(-50%); fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.75); stroke-width: 2; stroke-dasharray: 7 7; opacity: 0; transition: opacity 200ms; pointer-events: none; }
-.scan.no-person[data-phase="aim"] .ghost { opacity: 1; }
+.guide { position: absolute; top: 8%; left: 50%; height: 56%; transform: translateX(-50%); fill: rgba(255,255,255,0.05); stroke: rgba(255,255,255,0.75); stroke-width: 2; stroke-dasharray: 7 7; opacity: 0; transition: opacity 200ms; pointer-events: none; }
+.scan.no-person[data-phase="aim"] .guide { opacity: 1; }
 .scan-panel { position: absolute; left: 0; right: 0; bottom: 0; display: none; flex-direction: column; gap: 12px; padding: 16px var(--r) var(--b) var(--l); background: rgba(11,15,26,0.93); border-top: 1px solid var(--line); }
 .scan[data-phase="aim"] .aim, .scan[data-phase="result"] .result { display: flex; }
 .scan-panel p { margin: 0; }
@@ -179,7 +179,7 @@ table.score tr.bravo td:first-child { color: var(--bravo); }
   .banner { top: 25%; font-size: 17px; max-width: 56%; }
   .feed { top: var(--t); }
 
-  .ghost { left: 32%; top: 6%; height: 88%; }
+  .guide { left: 32%; top: 6%; height: 88%; }
   .scan-panel { left: auto; top: 0; width: 40%; min-width: 290px; justify-content: center; padding: var(--t) var(--r) var(--b) 18px; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; }
   #scan-hint { font-size: 18px; }
   .checks { grid-template-columns: repeat(2, 1fr); }

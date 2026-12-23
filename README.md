@@ -30,7 +30,7 @@ Também dá para jogar sozinho: drones hostis surgem ao seu redor, em 360°, e v
 1. Todos abrem o mesmo link no celular.
 2. Um jogador toca em **Criar sala** e recebe um **código de 4 letras**.
 3. Os outros digitam o código em **Entrar**.
-4. **Escaneamento:** cada jogador é escaneado (aponte a câmera para a pessoa com ombros e cintura visíveis). É assim que o jogo aprende a diferenciar quem é quem.
+4. **Escaneamento:** cada jogador é escaneado de frente e de costas (aponte a câmera, e o jogo captura sozinho quando a imagem está boa). É assim que o jogo aprende a diferenciar quem é quem.
 5. O anfitrião toca em **Iniciar**. Mire e atire.
 
 Ao levar dano, a tela avisa quem acertou você. Ao ser eliminado, você volta em 5 segundos com 2 segundos de proteção.
@@ -74,7 +74,9 @@ Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se
 | Parte | Implementação |
 |---|---|
 | App | PWA com Vite, JavaScript puro, three.js (arma, drones e zumbis em 3D), Canvas 2D para o HUD, WebAudio (sons sintetizados e o disparo gravado da Desert Eagle) |
-| Detecção de pessoas | [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) (modelo *lite*), até 4 pessoas, GPU com fallback para CPU |
+| Detecção de pessoas | [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) (modelo *lite*), até 4 pessoas, num Web Worker e na CPU, para não disputar com o desenho do jogo. Exige `OffscreenCanvas` (Chrome, ou Safari 16.4+) |
+| Mira no solo | Giroscópio. Sem ele (ex.: Galaxy A14 4G), o movimento da imagem da câmera faz o papel, corrigido por acelerômetro e bússola (`flow.js`, `orientation.js`) |
+| Fluidez | O jogo mede os quadros e ajusta a resolução sozinho (`quality.js`). Em Ajustes dá para fixar o nível e mostrar os quadros por segundo |
 | Quem foi atingido | No escaneamento, o tronco de cada jogador vira um histograma de cor HSV de 28 faixas. No disparo, o celular envia o histograma do que está sob a mira. **O servidor** compara com as assinaturas e decide o alvo (coeficiente de Bhattacharyya, com nota mínima e margem sobre o segundo colocado) |
 | Multijogador | Servidor Node.js + WebSocket (`ws`), autoritativo, com reconexão automática na mesma sala |
 | Anti-trapaça (básico) | O servidor controla cadência, munição, recarga, vida, proteção de respawn e a escolha do alvo, e limita mensagens por segundo |
@@ -87,7 +89,8 @@ Os drones carregam o ataque antes de disparar (o olho fica vermelho e um anel se
 shared/rules.js       armas, modos e assinatura de cor (usado no cliente e no servidor)
 server/game.js        salas e partidas: a autoridade do jogo, sem I/O e com testes
 server/server.js      HTTP estático + WebSocket
-client/src/vision.js  IA de pose e extração da assinatura
+client/src/vision.js  IA de pose e assinatura (vision.worker.js, pose.js)
+client/src/scanner.js escaneamento guiado dos jogadores
 client/src/match.js   tela de partida multijogador
 client/src/solo.js    modos solo: drones e zumbis
 client/src/waves.js   regras das ondas e do dano, sem tela e com testes
@@ -128,7 +131,8 @@ Qualquer host com Docker também serve (Fly.io, Railway, VPS). Sem Docker: `npm 
 - O cliente ainda pode forjar um histograma: o anti-trapaça é para jogar com amigos, não para torneios.
 - O modo solo usa só rotação (3DOF): andar pela sala não aproxima nem afasta os inimigos, e zumbis atravessam paredes e móveis (o Safari do iPhone não tem WebXR).
 - As moedas ficam salvas no aparelho. Para loja ou compras de verdade, precisam ir para o servidor, com contas.
-- O desempenho da IA em celulares reais ainda não foi medido.
+- O desempenho em celulares reais ainda não foi medido. Ligue **Ajustes > Mostrar quadros por segundo** para ver.
+- Sem giroscópio, a mira perde precisão diante de parede lisa, no escuro ou andando muito: ela depende do que a câmera vê.
 
 ## Próximos passos
 

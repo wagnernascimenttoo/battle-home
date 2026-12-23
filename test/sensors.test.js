@@ -82,3 +82,18 @@ test('campo de visão: o ajuste vale para o lado maior da imagem', () => {
   assert.ok(Math.abs(screenFov(62, 412, 915, 720, 1280) - 62) < 0.01);
   assert.ok(Math.abs(screenFov(62, 915, 412, 1280, 720) - 30.3) < 0.2);
 });
+
+test('aparelho sem giroscópio e sem devicemotion: bússola e câmera assumem', async () => {
+  globalThis.screen ??= { orientation: { angle: 0 } };
+  const { Orientation } = await import('../client/src/orientation.js');
+  const o = new Orientation(null);
+  o.startedAt = performance.now() - 2000;
+  o._onOri({ alpha: null, beta: 90, gamma: 0 });
+  assert.equal(o.source, 'visual');
+  const p = new Orientation(null);
+  p.startedAt = performance.now() - 2000;
+  p._onAbs({ alpha: 40, beta: 90, gamma: 0 });
+  assert.equal(p.source, 'visual');
+  const R = p.matrix();
+  assert.ok(R[7] > 0.99, 'vertical da tela aponta para cima');
+});

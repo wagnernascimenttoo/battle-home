@@ -110,18 +110,24 @@ export class Orientation {
     this.visual = new VisualGyro();
     this.lastMatrix = performance.now();
     this._onOri = (e) => {
-      if (e.alpha == null || this.noGyro) return;
+      if (e.alpha == null) { if (e.beta != null) this.useVisual(); return; } // só acelerômetro
+      if (this.noGyro) return;
       this.source = 'gyro';
       this.alpha = e.alpha; this.beta = e.beta; this.gamma = e.gamma;
     };
     this._onAbs = (e) => {
-      if (e.alpha == null || this.source !== 'visual') return;
+      if (e.alpha == null) return;
       const t = performance.now();
+      // só a bússola responde: também é aparelho sem giroscópio
+      if (this.source === 'drag' && t - this.startedAt > 1000) this.useVisual();
+      if (this.source !== 'visual') return;
       const dt = Math.min(0.2, (t - (this._absT ?? t)) / 1000);
       this._absT = t;
       const R = rotationMatrix(e.alpha, e.beta, e.gamma);
       // apontando para o chão ou o teto a direção da bússola não vale
       if (Math.abs(R[8]) < 0.85) this.visual.compass(headingOf(R), dt);
+      // sem devicemotion, a vertical também sai daqui
+      if (this._motT == null) this.visual.gravity(toScreenAxes(R, screenAngle()).slice(6).map((x) => x * 9.81), dt || 0.02);
     };
     this._onMotion = (e) => {
       const g = e.accelerationIncludingGravity;
@@ -129,7 +135,7 @@ export class Orientation {
       // acelerômetro sem taxa de rotação = aparelho sem giroscópio, mesmo que o sistema
       // simule um alpha (a simulação treme e atrasa)
       if (e.rotationRate?.alpha == null && e.rotationRate?.beta == null) {
-        if (++this._noRate >= 5) { this.noGyro = true; this.source = 'visual'; }
+        if (++this._noRate >= 5) this.useVisual();
       } else { this._noRate = 0; }
       if (!this.noGyro) return;
       const a = screenAngle() * D2R, c = Math.cos(a), s = Math.sin(a);
@@ -151,6 +157,8 @@ export class Orientation {
     };
     this._onUp = () => { this._drag = null; };
   }
+
+  useVisual() { this.noGyro = true; this.source = 'visual'; }
 
   // Sem giroscópio, arrastar continua valendo como ajuste da direção.
   nudge(dx) {
@@ -175,7 +183,7 @@ export class Orientation {
     fn('pointercancel', this._onUp);
   }
 
-  start() { this.listeners((n, f) => window.addEventListener(n, f)); }
+  start() { this.startedAt = performance.now(); this.listeners((n, f) => window.addEventListener(n, f)); }
   stop() { this.listeners((n, f) => window.removeEventListener(n, f)); }
 
   // Uma leitura por quadro desenhado: a suavização do modo visual depende do tempo.

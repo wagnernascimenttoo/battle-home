@@ -223,7 +223,7 @@ function renderLobby() {
   sel.value = me?.weapon ?? profile.equipped;
   const missing = r.players.filter((p) => !p.scanned).length;
   $('lobby-start').style.display = isHost ? '' : 'none';
-  $('lobby-start').textContent = missing ? `Iniciar (faltam ${missing} escaneamentos)` : `Iniciar: ${mode.name}`;
+  $('lobby-start').textContent = missing ? `Iniciar (${missing === 1 ? 'falta 1 escaneamento' : `faltam ${missing} escaneamentos`})` : `Iniciar: ${mode.name}`;
   if (r.state === 'ended') $('lobby-start').textContent = 'Nova partida';
 }
 

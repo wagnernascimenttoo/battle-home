@@ -13,8 +13,9 @@ let lastTs = -1;
 
 async function init({ numPoses }) {
   const fileset = await FilesetResolver.forVisionTasks(`${self.location.origin}/mediapipe/wasm`, true);
+  // CPU primeiro: na GPU, a IA disputa com o desenho do jogo e derruba os quadros.
   let error;
-  for (const [delegate, modelAssetPath] of [['GPU', '/models/pose_landmarker_lite.task'], ['CPU', '/models/pose_landmarker_lite.task'], ['GPU', CDN], ['CPU', CDN]]) {
+  for (const [delegate, modelAssetPath] of [['CPU', '/models/pose_landmarker_lite.task'], ['GPU', '/models/pose_landmarker_lite.task'], ['CPU', CDN], ['GPU', CDN]]) {
     try {
       landmarker = await PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath, delegate },

@@ -83,7 +83,7 @@ export class Scanner {
     let hint = null;
     if (!flags.light) hint = lum < 0.5 ? 'Está escuro demais. Acenda uma luz' : 'Luz forte demais atrás da pessoa';
     else if (!flags.distance) hint = height <= 0.12 ? 'Chegue mais perto' : 'Afaste um pouco';
-    else if (Math.abs(c.x - 0.5) > 0.27 || c.y < 0.2 || c.y > 0.8) hint = 'Centralize a pessoa';
+    else if (Math.abs(c.x - (sw > sh ? 0.32 : 0.5)) > 0.27 || c.y < 0.2 || c.y > 0.8) hint = 'Centralize a pessoa';
     else if (step.want && side !== step.want) hint = side === 'side' ? 'De frente ou de costas, não de lado' : step.hint(this.name);
     else if (!flags.steady) hint = 'Segure firme';
     else if (!pose.sig) hint = 'Mostre a roupa inteira, sem braços cruzados';
