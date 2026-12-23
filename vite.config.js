@@ -10,6 +10,7 @@ export default defineConfig({
     port: 5173,
     proxy: { '/ws': { target: 'ws://localhost:8080', ws: true } },
   },
+  worker: { format: 'es' },
   build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
   resolve: { alias: { '@shared': new URL('./shared', import.meta.url).pathname } },
 });

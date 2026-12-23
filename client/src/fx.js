@@ -1,6 +1,10 @@
-// Som (WebAudio: sintetizado, mais o disparo gravado da Desert Eagle), vibração e flashes respeitando as configurações.
+// Som (WebAudio: sintetizado, mais as gravações da Desert Eagle e da M4A1), vibração e flashes respeitando as configurações.
 import { profile } from './profile.js';
 import deagleUrl from './assets/desert-eagle.mp3?url';
+import m4Url from './assets/m4-shot.mp3?url';
+import m4OutUrl from './assets/m4-mag-out.mp3?url';
+import m4InUrl from './assets/m4-mag-in.mp3?url';
+import m4BoltUrl from './assets/m4-bolt.mp3?url';
 
 let ctx = null;
 function audio() {
@@ -9,17 +13,24 @@ function audio() {
   return ctx;
 }
 
-// Som gravado: decodifica uma vez, corta o silêncio inicial (o MP3 tem ~50 ms, que
+// Sons gravados: decodifica uma vez, corta o silêncio inicial (o MP3 tem ~50 ms, que
 // soariam como atraso no gatilho) e nivela o volume pelo pico.
-let deagle = null;
-async function loadDeagle() {
-  const res = await fetch(deagleUrl);
+const SAMPLES = {
+  deagle: { url: deagleUrl, vol: 0.85 },
+  m4: { url: m4Url, vol: 0.55 },
+  m4Out: { url: m4OutUrl, vol: 0.6 },
+  m4In: { url: m4InUrl, vol: 0.6 },
+  m4Bolt: { url: m4BoltUrl, vol: 0.7 },
+};
+
+async function loadSample(s) {
+  const res = await fetch(s.url);
   const buffer = await audio().decodeAudioData(await res.arrayBuffer());
   const d = buffer.getChannelData(0);
   let peak = 0, onset = 0;
   for (const x of d) peak = Math.max(peak, Math.abs(x));
   while (onset < d.length && Math.abs(d[onset]) < peak * 0.08) onset++;
-  return { buffer, offset: Math.max(0, onset / buffer.sampleRate - 0.002), gain: 0.85 / (peak || 1) };
+  Object.assign(s, { buffer, offset: Math.max(0, onset / buffer.sampleRate - 0.002), gain: s.vol / (peak || 1) });
 }
 
 let bus = null;
@@ -28,23 +39,32 @@ function output(a) {
   return bus;
 }
 
-function deagleShot() {
+// jitter: varia o tom, para tiros seguidos não soarem idênticos
+function sample(name, fallback, jitter = 0) {
   if (!profile.settings.sound) return;
-  if (!deagle?.buffer) { tone({ freq: 1600, dur: 0.35, noise: true, vol: 0.5 }); return; }
+  const s = SAMPLES[name];
+  if (!s.buffer) { tone(fallback); return; }
   const a = audio();
   const src = a.createBufferSource(), g = a.createGain();
-  src.buffer = deagle.buffer;
-  src.playbackRate.value = 0.97 + Math.random() * 0.06; // tiros seguidos não soam idênticos
-  g.gain.value = deagle.gain;
+  src.buffer = s.buffer;
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter;
+  g.gain.value = s.gain;
   src.connect(g).connect(output(a));
-  src.start(0, deagle.offset);
+  src.start(0, s.offset);
 }
 
 export function unlockAudio() {
   try {
     audio();
-    deagle ??= loadDeagle().then((s) => { deagle = s; }).catch(() => { deagle = null; });
+    for (const s of Object.values(SAMPLES)) s.loading ??= loadSample(s).catch(() => { s.loading = null; });
   } catch { /* sem áudio */ }
+}
+
+const M4_STEPS = ['m4Out', 'm4In', 'm4Bolt'];
+function reloadStep(i, weapon) {
+  const click = { freq: [1800, 1100, 2600][i], dur: [0.05, 0.08, 0.10][i], noise: true, vol: [0.18, 0.35, 0.4][i] };
+  if (weapon === 'm4') sample(M4_STEPS[i], click);
+  else tone(click);
 }
 
 // Gemido: dente de serra grave por um filtro de "vogal" que abre e fecha.
@@ -105,7 +125,8 @@ function tone({ freq = 440, to = freq, dur = 0.1, type = 'square', vol = 0.15, n
 }
 
 const SHOT = {
-  deagle: deagleShot,
+  deagle: () => sample('deagle', { freq: 1600, dur: 0.35, noise: true, vol: 0.5 }, 0.03),
+  m4: () => sample('m4', { freq: 2200, dur: 0.12, noise: true, vol: 0.35 }, 0.025),
   pistol: () => tone({ freq: 1400, to: 300, dur: 0.12, type: 'sawtooth', vol: 0.12 }),
   smg: () => tone({ freq: 1800, to: 500, dur: 0.06, type: 'square', vol: 0.08 }),
   rifle: () => tone({ freq: 1100, to: 180, dur: 0.16, type: 'sawtooth', vol: 0.14 }),
@@ -119,7 +140,7 @@ export const sfx = {
   groan,
   thud: () => setTimeout(() => tone({ freq: 160, dur: 0.22, noise: true, vol: 0.5 }), 420),
   // etapas da recarga em primeira pessoa: solta o carregador, encaixa, fecha o ferrolho
-  reloadStep: (i) => tone({ freq: [1800, 1100, 2600][i], dur: [0.05, 0.08, 0.10][i], noise: true, vol: [0.18, 0.35, 0.4][i] }),
+  reloadStep,
   tag: () => { tone({ freq: 600, to: 1200, dur: 0.15, type: 'triangle', vol: 0.2 }); setTimeout(() => tone({ freq: 1200, to: 1800, dur: 0.2, type: 'triangle', vol: 0.2 }), 120); },
   hurt: () => tone({ freq: 200, to: 80, dur: 0.25, type: 'sawtooth', vol: 0.2 }),
   empty: () => tone({ freq: 220, dur: 0.05, type: 'square', vol: 0.08 }),

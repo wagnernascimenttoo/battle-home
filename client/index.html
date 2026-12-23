@@ -34,10 +34,13 @@
 
     <!-- Início -->
     <section class="screen" data-screen="home">
-      <div class="panel">
-        <h1 class="logo">BATTLE<span>HOME</span></h1>
-        <p class="sub">Laser tag em realidade aumentada. Seu celular é o blaster.</p>
-        <div class="coins">◆ <span id="home-coins">0</span></div>
+      <div class="panel split">
+        <div class="brand">
+          <h1 class="logo">BATTLE<span>HOME</span></h1>
+          <p class="sub">Laser tag em realidade aumentada. Seu celular é o blaster.</p>
+          <div class="coins">◆ <span id="home-coins">0</span></div>
+        </div>
+        <div class="stack">
         <input id="name" class="field" maxlength="16" placeholder="Seu nome" autocomplete="nickname" />
         <div class="row">
           <button class="btn primary" id="go-solo">Solo: drones</button>
@@ -56,6 +59,7 @@
           <button class="btn ghost" id="go-settings">Ajustes</button>
         </div>
         <p class="error" id="home-error"></p>
+        </div>
       </div>
     </section>
 
@@ -68,7 +72,7 @@
           <button class="btn small" data-mode="ffa">Todos contra todos</button>
           <button class="btn small" data-mode="teams">Equipes</button>
         </div>
-        <p class="hint">Todos precisam ser <b>escaneados</b>: aponte a câmera para a pessoa (tronco inteiro visível). O jogo reconhece cada jogador pela cor da roupa, então <b>roupas bem diferentes</b> funcionam muito melhor. Em times, coletes ou camisetas coloridas resolvem.</p>
+        <p class="hint">Todos precisam ser <b>escaneados</b>, de frente e de costas: aponte a câmera e o jogo captura sozinho. O jogo reconhece cada jogador pela cor da roupa, então <b>roupas bem diferentes</b> funcionam muito melhor. Em times, coletes ou camisetas coloridas resolvem.</p>
         <ul class="players" id="lobby-players"></ul>
         <label class="sub">Sua arma</label>
         <select id="lobby-weapon" class="field"></select>
@@ -86,25 +90,82 @@
       <div id="flash" class="flash"></div>
 
       <div class="hud top">
-        <button class="btn icon" id="cam-exit" aria-label="Sair">✕</button>
-        <div class="hpbar"><div id="hud-hp"></div></div>
-        <span id="hud-info" class="info"></span>
+        <button class="btn icon" id="cam-exit" aria-label="Sair"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        <div class="status">
+          <div class="hpbar" id="hud-hpbar"><div id="hud-hp"></div></div>
+          <span id="hud-info" class="info"></span>
+          <span id="hud-perf" class="info perf" hidden></span>
+        </div>
       </div>
       <div id="hud-feed" class="feed"></div>
       <div id="hud-banner" class="banner"></div>
 
-      <div class="hud bottom" id="hud-game">
-        <div class="ammo"><span id="hud-weapon"></span><b id="hud-ammo"></b></div>
-        <button class="btn reload" id="btn-reload">↻</button>
-        <button class="fire" id="btn-fire" aria-label="Atirar"></button>
+      <div id="hud-game">
+        <div class="ammo">
+          <span id="hud-weapon"></span>
+          <div><b id="hud-ammo"></b><i id="hud-mag"></i></div>
+        </div>
+        <button class="gbtn reload" id="btn-reload" aria-label="Recarregar">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="disc" cx="50" cy="50" r="49" /><circle class="face" cx="50" cy="50" r="38" />
+            <circle class="track" cx="50" cy="50" r="46" /><circle class="ring" cx="50" cy="50" r="46" pathLength="100" />
+            <g class="glyph">
+              <path class="solid" transform="translate(50 50) rotate(-90) scale(0.8) translate(-50 -47.5)" d="M50 14c4.6 5.4 7 12 7 19.5V37H43v-3.5C43 26 45.4 19.4 50 14zM43 40h14v32H43zM41.5 75h17v6h-17z" />
+              <path class="line" d="M62 30Q51 22 40 30M38 70Q49 78 60 70" />
+              <path class="solid" d="M44.5 21.5L33 35.5l14.5 1zM55.5 78.5L67 64.5l-14.5-1z" />
+            </g>
+          </svg>
+        </button>
+        <button class="gbtn sight" id="btn-aim" aria-label="Mirar" aria-pressed="false">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="disc" cx="50" cy="50" r="49" /><circle class="face" cx="50" cy="50" r="38" />
+            <circle class="track" cx="50" cy="50" r="46" />
+            <g class="glyph">
+              <circle class="line" cx="50" cy="50" r="18" />
+              <path class="line cut" d="M50 21v17M50 62v17M21 50h17M62 50h17" />
+              <circle class="solid" cx="50" cy="50" r="4" />
+            </g>
+          </svg>
+        </button>
+        <button class="gbtn fire" id="btn-fire" aria-label="Atirar">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="disc" cx="50" cy="50" r="49" />
+            <circle class="track" cx="50" cy="50" r="46" /><circle class="ring" id="fire-left" cx="50" cy="50" r="46" />
+            <g class="cap">
+              <circle class="face" cx="50" cy="50" r="39" />
+              <g class="glyph" transform="rotate(-45 50 50)">
+                <path class="solid" transform="translate(0 -1)" d="M50 14c4.6 5.4 7 12 7 19.5V37H43v-3.5C43 26 45.4 19.4 50 14zM43 40h14v32H43zM41.5 75h17v6h-17z" />
+                <path class="burst" d="M61 79l7-34 5 14 11-9-4 16 9 1zM39 79l-7-34-5 14-11-9 4 16-9 1z" />
+              </g>
+            </g>
+          </svg>
+        </button>
       </div>
 
-      <div class="hud bottom scan" id="hud-scan">
-        <p id="scan-text"></p>
-        <div class="progress"><div id="scan-progress"></div></div>
-        <div class="row">
-          <button class="btn" id="scan-flip">Trocar câmera</button>
-          <button class="btn primary" id="scan-go">Escanear</button>
+      <div id="hud-scan" class="scan">
+        <svg class="guide" viewBox="0 0 200 300" aria-hidden="true">
+          <path d="M100 18c19 0 32 15 32 36s-13 38-32 38-32-17-32-38 13-36 32-36zM76 100c7 6 15 9 24 9s17-3 24-9c26 5 44 17 49 42l15 92-26 5-15-68v112H53V171l-15 68-26-5 15-92c5-25 23-37 49-42z" />
+        </svg>
+        <div class="scan-panel aim">
+          <div class="scan-head"><b id="scan-title"></b><span class="steps"><i data-of="front">Frente</i><i data-of="back">Costas</i></span></div>
+          <p id="scan-hint"></p>
+          <div class="progress"><div id="scan-progress"></div></div>
+          <div class="checks">
+            <span data-check="person">Pessoa</span><span data-check="distance">Distância</span><span data-check="light">Luz</span><span data-check="steady">Firme</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="scan-flip">Trocar câmera</button>
+            <button class="btn" id="scan-skip">Só a frente</button>
+          </div>
+        </div>
+        <div class="scan-panel result">
+          <b id="scan-result-title"></b>
+          <div class="palette" id="scan-palette"></div>
+          <p id="scan-result-text"></p>
+          <div class="row">
+            <button class="btn" id="scan-again">Refazer</button>
+            <button class="btn primary" id="scan-confirm">Confirmar</button>
+          </div>
         </div>
       </div>
 
@@ -131,7 +192,24 @@
       <div class="panel">
         <h2>Arsenal</h2>
         <div class="coins">◆ <span id="armory-coins">0</span></div>
+        <div class="row tabs" role="tablist">
+          <button class="btn small" role="tab" data-armory-tab="weapons">Armas</button>
+          <button class="btn small" role="tab" data-armory-tab="skins">Skins</button>
+        </div>
         <ul class="weapons" id="armory-list"></ul>
+        <div id="armory-skins" class="skins" hidden>
+          <div class="row">
+            <button class="btn small" data-skin-weapon="deagle">Desert Eagle</button>
+            <button class="btn small" data-skin-weapon="m4">M4A1</button>
+          </div>
+          <div class="skin-view">
+            <div id="skin-stage"></div>
+            <span id="skin-status"></span>
+            <div class="skin-info"><b id="skin-name"></b><small id="skin-rarity"></small></div>
+          </div>
+          <button class="btn primary" id="skin-action"></button>
+          <div class="skin-grid" id="skin-grid"></div>
+        </div>
         <button class="btn ghost" data-back>Voltar</button>
       </div>
     </section>
@@ -144,6 +222,13 @@
         <label class="check"><input type="checkbox" data-setting="haptics" /> Vibração</label>
         <label class="check"><input type="checkbox" data-setting="sound" /> Som</label>
         <label class="check"><input type="checkbox" data-setting="showSkeleton" /> Mostrar esqueleto detectado (diagnóstico)</label>
+        <label class="check"><input type="checkbox" data-setting="showPerf" /> Mostrar quadros por segundo</label>
+        <label class="sub">Gráficos</label>
+        <select class="field" data-setting="quality">
+          <option value="auto">Automático (recomendado)</option>
+          <option value="low">Leve: mais fluido</option>
+          <option value="high">Alto: mais bonito</option>
+        </select>
         <label class="sub">Campo de visão da câmera (solo): <span id="fov-val"></span>°</label>
         <input type="range" min="40" max="90" data-setting="fov" />
         <button class="btn ghost" data-back>Voltar</button>

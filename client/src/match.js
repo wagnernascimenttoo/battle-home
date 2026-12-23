@@ -1,13 +1,13 @@
 // Tela de partida multijogador: câmera + IA + mira. O servidor decide os acertos.
 import { WEAPONS, MATCH, bestMatch } from '@shared/rules.js';
-import { Vision, coverTransform } from './vision.js';
-import { drawCrosshair, drawHitmark, drawHurt } from './hud.js';
+import { SKELETON, bodyBox, coverTransform, poseAt, torsoQuad, vis } from './pose.js';
+import { aim } from './aim.js';
+import { quality, fitCanvas, setText } from './quality.js';
+import { TargetFrame, drawCrosshair, drawHitmark, drawHurt } from './hud.js';
 import { DamageNumbers } from './damage.js';
 import { sfx, vibrate } from './fx.js';
 import { profile } from './profile.js';
 
-const SKELETON = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26], [25, 27], [26, 28]];
-const DETECT_INTERVAL_MS = 45; // ~22 detecções/s: equilíbrio entre bateria e resposta
 
 export class MatchView {
   constructor({ video, canvas, vision, net, ui }) {
@@ -30,7 +30,7 @@ export class MatchView {
     this.lastShotLocal = -1e9;
     this.running = false;
     this.triggerHeld = false;
-    this.lastDetect = 0;
+    this.frame = new TargetFrame();
   }
 
   setView(stage, viewModel) { this.stage = stage; this.vm = viewModel; }
@@ -46,6 +46,8 @@ export class MatchView {
     this.last = performance.now();
     this.numbers.clear();
     this.reloading = false;
+    this.vision.start(this.video);
+    this.frame.reset();
     this.vm?.start();
     this._raf = requestAnimationFrame((t) => this.loop(t));
   }
@@ -54,6 +56,8 @@ export class MatchView {
     this.running = false;
     this.triggerHeld = false;
     cancelAnimationFrame(this._raf);
+    this.vision.stop();
+    aim.clear(this.video);
     if (!this.vm) return;
     this.vm.stop();
     this.vm.setVisible(false);
@@ -67,31 +71,32 @@ export class MatchView {
     this.vm.setVisible(!!this.weapon.viewModel && me.alive);
     if (me.reloading && !this.reloading) this.vm.reload(t, this.weapon.reloadMs);
     this.reloading = me.reloading;
-    this.vm.update(dt, t);
-    this.stage.render(dt, t);
+    this.vm.update(dt, t, null, aim.k);
+    this.stage.setLight(this.vision.light);
+    this.stage.render(dt);
   }
 
   // Ponto da tela, em pixels, logo acima do tronco na mira (ou o centro).
   hitPoint(pose) {
     const { width: sw, height: sh } = this.canvas;
-    const q = pose && Vision.torsoQuad(pose);
+    const q = pose && torsoQuad(pose.lm);
     if (!q) return { x: sw / 2, y: sh / 2 };
     return this.aimNorm(sw, sh).tf.toScreen((q[0].x + q[1].x) / 2, Math.min(q[0].y, q[1].y));
   }
 
   // Raio de tolerância da arma convertido para coordenadas normalizadas do vídeo
   aimNorm(sw, sh) {
-    const tf = coverTransform(this.video, sw, sh);
+    const tf = coverTransform(this.video, sw, sh, false, aim.zoom);
     const c = tf.toNorm(sw / 2, sh / 2);
-    const rpx = this.weapon.aimRadius * sw;
+    const rpx = this.weapon.aimRadius * Math.min(sw, sh);
     return { c, rx: tf.pxToNormX(rpx), ry: tf.pxToNormY(rpx), tf };
   }
 
   computeLock(sw, sh) {
     const { c, rx, ry } = this.aimNorm(sw, sh);
-    const pose = this.vision.poseAt(c.x, c.y, rx, ry);
+    const pose = poseAt(this.vision.poses, c.x, c.y, rx, ry);
     if (!pose) return null;
-    const sig = this.vision.torsoSignature(pose);
+    const { sig } = pose;
     if (!sig) return { pose, sig: null, match: null };
     const others = (this.room?.players ?? []).filter((p) => p.id !== this.meId && p.signature);
     const m = bestMatch(sig, others);
@@ -171,33 +176,31 @@ export class MatchView {
 
   loop(t) {
     if (!this.running) return;
-    if (t - this.lastDetect >= DETECT_INTERVAL_MS) {
-      this.lastDetect = t;
-      this.vision.update(this.video);
-    }
-    if (this.triggerHeld && this.weapon.id === 'smg') this.tryFire();
+    this._raf = requestAnimationFrame((tt) => this.loop(tt));
+    if (quality.skip(t)) return;
+    quality.tick(t);
+    if (this.triggerHeld && this.weapon.auto) this.tryFire();
     const dt = Math.max(0, Math.min(0.05, (t - this.last) / 1000));
     this.last = t;
     this.bloom = Math.max(0, this.bloom - dt * 4);
+    if (!this.me?.alive) aim.reset();
+    aim.update(dt, this.weapon, this.video);
     this.renderView(t, dt);
-    this.draw(t);
-    this._raf = requestAnimationFrame((tt) => this.loop(tt));
+    this.draw(t, dt);
   }
 
-  draw(t) {
+  draw(t, dt) {
     const c = this.canvas, g = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
-    const sw = c.clientWidth * dpr, sh = c.clientHeight * dpr;
-    if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; }
+    const { sw, sh, dpr } = fitCanvas(c);
     g.clearRect(0, 0, sw, sh);
     const { tf } = this.aimNorm(sw, sh);
 
     if (profile.settings.showSkeleton) {
       g.strokeStyle = 'rgba(25,227,177,0.6)';
       g.lineWidth = 2 * dpr;
-      for (const lm of this.vision.poses) {
+      for (const { lm } of this.vision.poses) {
         for (const [a, b] of SKELETON) {
-          if ((lm[a].visibility ?? 1) < 0.5 || (lm[b].visibility ?? 1) < 0.5) continue;
+          if (vis(lm[a]) < 0.5 || vis(lm[b]) < 0.5) continue;
           const p = tf.toScreen(lm[a].x, lm[a].y), q = tf.toScreen(lm[b].x, lm[b].y);
           g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
         }
@@ -205,29 +208,22 @@ export class MatchView {
     }
 
     this.lock = this.computeLock(sw, sh);
-    let lockColor = null;
-    if (this.lock?.match) {
-      const target = this.room.players.find((p) => p.id === this.lock.match.id);
-      const me = this.me;
-      const enemy = !this.room.mode || this.room.mode !== 'teams' || target?.team !== me?.team;
-      lockColor = enemy ? '#ff3d7f' : '#4da3ff';
-      const q = Vision.torsoQuad(this.lock.pose);
-      if (q) {
-        const p = tf.toScreen((q[0].x + q[1].x) / 2, Math.min(q[0].y, q[1].y));
-        g.font = `${14 * dpr}px system-ui, sans-serif`;
-        g.textAlign = 'center';
-        g.fillStyle = lockColor;
-        g.fillText(`${target?.name ?? ''}${target && !target.alive ? ' (fora)' : ''}`, p.x, p.y - 28 * dpr);
-        if (target) {
-          const w = 70 * dpr;
-          g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(p.x - w / 2, p.y - 22 * dpr, w, 5 * dpr);
-          g.fillStyle = lockColor; g.fillRect(p.x - w / 2, p.y - 22 * dpr, w * target.hp / 100, 5 * dpr);
-        }
-      }
-    } else if (this.lock) {
+    let lockColor = null, box = null, label = '', hp = null;
+    if (this.lock) {
+      const target = this.lock.match && this.room.players.find((p) => p.id === this.lock.match.id);
       lockColor = '#f5a524'; // pessoa na mira, mas não identificada
+      label = 'IDENTIFICANDO';
+      if (target) {
+        const enemy = this.room.mode !== 'teams' || target.team !== this.me?.team;
+        lockColor = enemy ? '#ff3d7f' : '#4da3ff';
+        label = `${target.name}${target.alive ? '' : ' (fora)'}`;
+        hp = target.hp / 100;
+      }
+      const b = bodyBox(this.lock.pose.lm);
+      if (b) box = { a: tf.toScreen(b.x0, b.y0), b: tf.toScreen(b.x1, b.y1) };
     }
-    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom);
+    this.frame.draw(g, dt, dpr, { box, color: lockColor, label, hp, locked: !!this.lock?.match, sh });
+    drawCrosshair(g, sw, sh, this.weapon, dpr, t - this.muzzleT < 60, lockColor, this.bloom, aim.k);
 
     drawHitmark(g, sw, sh, dpr, 1 - (t - this.hitmarkT) / 250);
     this.numbers.draw(g, t, dpr);
@@ -235,16 +231,17 @@ export class MatchView {
 
     const me = this.me;
     if (me && this.room) {
-      this.ui.hp.style.width = `${me.hp}%`;
-      this.ui.ammo.textContent = me.reloading ? 'RECARREGANDO' : `${me.ammo}/${this.weapon.magazine}`;
+      this.ui.setHp(me.hp);
+      this.ui.setAmmo(me.ammo, this.weapon.magazine, me.reloading ? this.weapon.reloadMs : 0);
       const secs = Math.ceil(this.room.endsInMs / 1000);
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       const score = this.room.mode === 'teams'
         ? `Alfa ${this.room.teamScore.alfa} × ${this.room.teamScore.bravo} Bravo`
         : `${me.tags} eliminações`;
-      this.ui.info.textContent = `${clock} · ${score} · IA ${this.vision.fps}fps · ${this.net.rtt}ms`;
+      setText(this.ui.info, `${clock} · ${score}`);
+      this.ui.setPerf(() => `IA ${this.vision.fps}/s, ${Math.round(this.vision.ms)} ms (${this.vision.delegate}) · rede ${this.net.rtt} ms`);
       this.ui.dead.classList.toggle('show', !me.alive);
-      if (!me.alive) this.ui.deadCount.textContent = `Volta em ${Math.ceil(me.respawnInMs / 1000)}s`;
+      if (!me.alive) setText(this.ui.deadCount, `Volta em ${Math.ceil(me.respawnInMs / 1000)}s`);
     }
   }
 }

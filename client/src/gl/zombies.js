@@ -81,8 +81,12 @@ export class ZombieModel {
     this.root.rotation.y = Math.atan2(-this.root.position.x, -this.root.position.z);
   }
 
-  update(dt) {
-    this.mixer.update(dt);
+  // Fora da tela só o relógio da animação anda; longe, ela atualiza quadro sim, quadro não.
+  update(dt, { visible = true, far = false } = {}) {
+    this.root.visible = visible;
+    this.pending = (this.pending ?? 0) + dt;
+    this.skipped = far && !this.skipped;
+    if (visible && !this.skipped) { this.mixer.update(this.pending); this.pending = 0; }
     this.flash = Math.max(0, this.flash - dt * 7);
     for (const m of this.materials) m.emissive?.setRGB(this.flash * 0.5, this.flash * 0.05, this.flash * 0.05);
     this.root.updateMatrixWorld();
@@ -98,7 +102,7 @@ export class ZombieModel {
     this.update(dt);
     const left = DEATH_MS - elapsed;
     if (left < FADE_MS) {
-      for (const m of this.materials) { m.transparent = true; m.opacity = Math.max(0, left / FADE_MS); }
+      for (const m of this.materials) { if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = Math.max(0, left / FADE_MS); }
       this.shadow.visible = false;
     }
     return left > 0;
@@ -110,4 +114,14 @@ export class ZombieModel {
     this.shadow.geometry.dispose();
     this.root.removeFromParent();
   }
+}
+
+// Um de cada modelo, opaco e desaparecendo, para preparar a GPU antes do jogo.
+// Não descartar: seguram os programas prontos.
+export function warmZombies() {
+  return Object.keys(URLS).flatMap((model) => [false, true].map((fading) => {
+    const z = new ZombieModel({ model, scale: 1 });
+    if (fading) for (const m of z.materials) m.transparent = true;
+    return z.root;
+  }));
 }

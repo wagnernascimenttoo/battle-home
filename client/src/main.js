@@ -1,10 +1,15 @@
 import './style.css';
-import { WEAPONS, MODES, SIG_BINS, similarity, normalizeHist } from '@shared/rules.js';
-import { profile, save, addCoins, buy, equip } from './profile.js';
+import { WEAPONS, MODES } from '@shared/rules.js';
+import { profile, save, addCoins, equip, equippedSkin } from './profile.js';
+import { renderArmory, leaveArmory } from './armory.js';
 import { Net } from './net.js';
 import { Vision } from './vision.js';
 import { startCamera, stopCamera, requestMotionPermission } from './camera.js';
 import { MatchView } from './match.js';
+import { Scanner } from './scanner.js';
+import { setHp, setAmmo, setPerf, kick } from './controls.js';
+import { quality } from './quality.js';
+import { aim } from './aim.js';
 import { unlockAudio, flash, sfx } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +30,7 @@ const state = {
 };
 
 const hud = {
-  hp: $('hud-hp'), ammo: $('hud-ammo'), info: $('hud-info'), feed: $('hud-feed'), banner: $('hud-banner'),
+  setHp, setAmmo, setPerf, info: $('hud-info'), feed: $('hud-feed'), banner: $('hud-banner'),
   dead: $('hud-dead'), deadText: $('dead-text'), deadCount: $('dead-count'), flashEl: $('flash'),
 };
 const match = new MatchView({ video, canvas: overlay, vision, net, ui: hud });
@@ -33,9 +38,10 @@ const match = new MatchView({ video, canvas: overlay, vision, net, ui: hud });
 // ---------------------------------------------------------------- navegação
 let backTo = 'home';
 function show(name) {
+  if (state.screen === 'armory' && name !== 'armory') leaveArmory();
   state.screen = name;
   for (const s of document.querySelectorAll('.screen')) s.classList.toggle('active', s.dataset.screen === name);
-  if (name === 'home') renderHome();
+  if (name === 'home') { renderHome(); leaveFullscreen(); }
   if (name === 'armory') renderArmory();
   if (name === 'settings') renderSettings();
 }
@@ -78,16 +84,21 @@ let view3d = null;
 function loadView3D() {
   view3d ??= (async () => {
     const [{ Stage }, { ViewModel }] = await Promise.all([import('./gl/stage.js'), import('./gl/viewmodel.js')]);
-    const stage = new Stage($('stage'), video);
-    const viewModel = await ViewModel.create(stage.view, { onReloadStep: sfx.reloadStep });
-    viewModel.setVisible(false);
+    const stage = new Stage($('stage'));
+    const viewModel = new ViewModel(stage.view, { onReloadStep: sfx.reloadStep });
     return { stage, viewModel };
   })().catch((e) => { view3d = null; throw e; });
   return view3d;
 }
 
+async function equipView(view, weapon = profile.equipped) {
+  await view.viewModel.equip(weapon, equippedSkin(weapon));
+  return view;
+}
+
 async function startSolo(mode) {
   unlockAudio();
+  goFullscreen();
   const motion = await requestMotionPermission().catch(() => false);
   let game;
   try {
@@ -95,11 +106,13 @@ async function startSolo(mode) {
     $('cam-loading').style.display = '';
     $('cam-loading').textContent = mode === 'zombies' ? 'Acordando os zumbis…' : 'Montando os drones…';
     const [{ SoloGame }, { stage, viewModel }] = await Promise.all([
-      import('./solo.js'), loadView3D(),
+      import('./solo.js'), loadView3D().then(equipView),
       mode === 'zombies' ? import('./gl/zombies.js').then((m) => m.loadZombies()) : null,
     ]);
     if (state.camMode !== 'solo') return; // saiu durante o carregamento
-    game = new SoloGame({ canvas: overlay, ui: hud, stage, viewModel, mode, onEnd: showSoloResults });
+    game = new SoloGame({ canvas: overlay, video, ui: hud, stage, viewModel, mode, onEnd: showSoloResults });
+    await game.prepare();
+    if (state.camMode !== 'solo') return;
   } catch (e) {
     if (state.camMode === 'solo') $('cam-loading').textContent = `Erro: ${e.message}`;
     return;
@@ -127,6 +140,7 @@ async function createRoom(mode) {
   const n = requireName();
   if (!n) return;
   unlockAudio();
+  goFullscreen();
   try { await net.create(n, mode); } catch (e) { $('home-error').textContent = e.message; }
 }
 $('go-create-ffa').addEventListener('click', () => createRoom('ffa'));
@@ -138,6 +152,7 @@ $('go-join').addEventListener('click', async () => {
   const code = $('code').value.trim();
   if (code.length !== 4) { $('home-error').textContent = 'O código tem 4 letras.'; return; }
   unlockAudio();
+  goFullscreen();
   try { await net.join(code, n); } catch (e) { $('home-error').textContent = e.message; }
 });
 $('go-armory').addEventListener('click', () => { backTo = 'home'; show('armory'); });
@@ -147,6 +162,7 @@ $('go-settings').addEventListener('click', () => { backTo = 'home'; show('settin
 net.on('joined', (m) => {
   state.meId = m.playerId;
   net.send({ t: 'weapon', weapon: profile.equipped });
+  loadView3D().catch(() => {}); // adianta o 3D enquanto as pessoas se escaneiam
 });
 net.on('error', (m) => {
   const target = state.screen === 'lobby' ? $('lobby-error') : $('home-error');
@@ -208,15 +224,25 @@ function renderLobby() {
   sel.value = me?.weapon ?? profile.equipped;
   const missing = r.players.filter((p) => !p.scanned).length;
   $('lobby-start').style.display = isHost ? '' : 'none';
-  $('lobby-start').textContent = missing ? `Iniciar (faltam ${missing} escaneamentos)` : `Iniciar: ${mode.name}`;
+  $('lobby-start').textContent = missing ? `Iniciar (${missing === 1 ? 'falta 1 escaneamento' : `faltam ${missing} escaneamentos`})` : `Iniciar: ${mode.name}`;
   if (r.state === 'ended') $('lobby-start').textContent = 'Nova partida';
 }
 
 // ---------------------------------------------------------------- câmera
+// Tela cheia no celular: some a barra do navegador, que na horizontal come um quinto da altura.
+function goFullscreen() {
+  if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+}
+function leaveFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
 async function openCam(mode) {
   state.camMode = mode;
   const scr = document.querySelector('[data-screen="cam"]');
   scr.dataset.mode = mode;
+  quality.begin();
   show('cam');
   $('cam-loading').style.display = '';
   hud.feed.innerHTML = '';
@@ -235,7 +261,7 @@ function closeCam() {
   state.solo?.stop();
   state.solo = null;
   match.stop();
-  scanStop();
+  scanner.stop();
   stopCamera(video);
   state.camMode = null;
 }
@@ -252,17 +278,22 @@ $('cam-exit').addEventListener('click', () => {
 const fireBtn = $('btn-fire');
 fireBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  fireBtn.setPointerCapture(e.pointerId);
+  try { fireBtn.setPointerCapture(e.pointerId); } catch { /* disparo pelo teclado */ }
+  kick();
   if (state.solo) {
     state.solo.fire();
-    // a Desert Eagle já tem o clarão do cano; as outras piscam a tela
+    // as armas 3D já têm o clarão do cano; as outras piscam a tela
     if (!profile.settings.reduceFlashes && !state.solo.weapon.viewModel) flash(hud.flashEl);
-    if (state.solo.weapon.id === 'smg') state.soloAuto = setInterval(() => state.solo?.fire(), 50);
+    if (state.solo.weapon.auto) state.soloAuto = setInterval(() => state.solo?.fire(), 30);
   } else match.pressTrigger(true);
 });
 const release = () => { clearInterval(state.soloAuto); match.pressTrigger(false); };
 fireBtn.addEventListener('pointerup', release);
 fireBtn.addEventListener('pointercancel', release);
+$('btn-aim').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  aim.toggle();
+});
 $('btn-reload').addEventListener('click', () => {
   if (state.solo) state.solo.reload();
   else net.send({ t: 'reload' });
@@ -271,6 +302,7 @@ $('btn-reload').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (state.screen !== 'cam' || e.repeat) return;
   if (e.code === 'Space') fireBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+  if (e.code === 'KeyF') aim.toggle();
   if (e.code === 'KeyR') $('btn-reload').click();
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') release(); });
@@ -283,8 +315,13 @@ async function enterMatch() {
   $('hud-weapon').textContent = WEAPONS[me?.weapon]?.name ?? '';
   match.setRoom(state.room, state.meId);
   // sem WebGL a partida continua, só sem a arma na tela
-  const v = await loadView3D().catch(() => null);
+  const v = await loadView3D().then((view) => equipView(view, me?.weapon)).catch(() => null);
   if (state.camMode !== 'match') return;
+  if (v) {
+    v.viewModel.setVisible(true);
+    await v.stage.warm();
+    if (state.camMode !== 'match') return;
+  }
   match.setView(v?.stage ?? null, v?.viewModel ?? null);
   match.start();
   match.toast('VALENDO!');
@@ -324,108 +361,58 @@ $('res-home').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- escaneamento
-let scanRaf = 0;
-let scanSamples = [];
-let scanning = false;
+const scanner = new Scanner({
+  video, canvas: overlay, vision,
+  el: {
+    root: $('hud-scan'), title: $('scan-title'), hint: $('scan-hint'), progress: $('scan-progress'),
+    checks: [...document.querySelectorAll('#hud-scan [data-check]')], skip: $('scan-skip'), again: $('scan-again'),
+    confirm: $('scan-confirm'), resultTitle: $('scan-result-title'), resultText: $('scan-result-text'), palette: $('scan-palette'),
+  },
+  onConfirm: (signature) => {
+    net.send({ t: 'signature', playerId: state.scanTarget, signature });
+    closeCam();
+    show('lobby');
+  },
+});
 
 async function openScan(playerId) {
   state.scanTarget = playerId;
-  const p = state.room.players.find((x) => x.id === playerId);
   // escanear a si mesmo: câmera frontal por padrão
   state.facing = playerId === state.meId ? 'user' : 'environment';
   try { await openCam('scan'); } catch { return; }
-  $('scan-text').textContent = playerId === state.meId
-    ? 'Segure o celular longe, com ombros e barriga visíveis. Melhor ainda: peça a outro jogador para te escanear.'
-    : `Aponte para ${p?.name}. Ombros e cintura precisam aparecer.`;
-  $('scan-progress').style.width = '0%';
-  scanSamples = [];
-  scanning = false;
-  scanLoop();
+  startScanner();
 }
 
-function scanLoop() {
-  vision.update(video);
-  const g = overlay.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const sw = overlay.clientWidth * dpr, sh = overlay.clientHeight * dpr;
-  if (overlay.width !== sw || overlay.height !== sh) { overlay.width = sw; overlay.height = sh; }
-  g.clearRect(0, 0, sw, sh);
-  const pose = vision.mainPose();
-  if (pose) {
-    const vw = video.videoWidth, vh = video.videoHeight;
-    const scale = Math.max(sw / vw, sh / vh);
-    const ox = (sw - vw * scale) / 2, oy = (sh - vh * scale) / 2;
-    const mirror = state.facing === 'user';
-    const q = Vision.torsoQuad(pose).map((p) => ({
-      x: mirror ? sw - (ox + p.x * vw * scale) : ox + p.x * vw * scale, y: oy + p.y * vh * scale,
-    }));
-    g.strokeStyle = scanning ? '#ff3d7f' : '#19e3b1';
-    g.lineWidth = 3 * dpr;
-    g.beginPath(); q.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.stroke();
-    if (scanning) {
-      const s = vision.torsoSignature(pose);
-      if (s) scanSamples.push(s);
-      $('scan-progress').style.width = `${Math.min(100, (scanSamples.length / 25) * 100)}%`;
-      if (scanSamples.length >= 25) { finishScan(); return; }
-    }
-  }
-  scanRaf = requestAnimationFrame(scanLoop);
+function startScanner() {
+  if (state.camMode !== 'scan') return;
+  const { players } = state.room;
+  scanner.start({
+    name: players.find((x) => x.id === state.scanTarget)?.name ?? 'jogador',
+    self: state.scanTarget === state.meId,
+    mirror: state.facing === 'user',
+    others: players.filter((p) => p.id !== state.scanTarget && p.signature),
+  });
 }
 
-function scanStop() { cancelAnimationFrame(scanRaf); scanning = false; }
-
-$('scan-go').addEventListener('click', () => { scanSamples = []; scanning = true; });
 $('scan-flip').addEventListener('click', async () => {
+  scanner.stop();
   state.facing = state.facing === 'user' ? 'environment' : 'user';
-  await startCamera(video, state.facing);
+  try { await startCamera(video, state.facing); } catch (e) { $('cam-loading').textContent = `Erro: ${e.message}`; $('cam-loading').style.display = ''; return; }
+  startScanner();
 });
-
-function finishScan() {
-  scanStop();
-  const avg = new Array(SIG_BINS).fill(0);
-  for (const s of scanSamples) s.forEach((v, i) => { avg[i] += v; });
-  const sig = normalizeHist(avg);
-  // Avisa se a roupa é parecida demais com a de outro jogador (ponto fraco do método)
-  const clash = state.room.players
-    .filter((p) => p.id !== state.scanTarget && p.signature)
-    .map((p) => ({ p, s: similarity(sig, p.signature) }))
-    .sort((a, b) => b.s - a.s)[0];
-  net.send({ t: 'signature', playerId: state.scanTarget, signature: sig });
-  closeCam();
-  show('lobby');
-  if (clash && clash.s > 0.8) {
-    $('lobby-error').textContent = `Atenção: a roupa parece muito com a de ${clash.p.name} (${Math.round(clash.s * 100)}%). Acertos entre vocês podem falhar. Troquem de camiseta ou usem coletes de cores diferentes.`;
-  }
-}
-
-// ---------------------------------------------------------------- arsenal
-function renderArmory() {
-  $('armory-coins').textContent = profile.coins;
-  $('armory-list').innerHTML = Object.values(WEAPONS).map((w) => {
-    const owned = profile.unlocked.includes(w.id);
-    const eq = profile.equipped === w.id;
-    const action = eq ? '<span class="tag">Equipada</span>'
-      : owned ? `<button class="btn tiny" data-equip="${w.id}">Equipar</button>`
-        : `<button class="btn tiny" data-buy="${w.id}" ${profile.coins < w.price ? 'disabled' : ''}>◆ ${w.price}</button>`;
-    return `<li><div><b>${esc(w.name)}</b> <small>${esc(w.category)}</small>
-      <div class="stats">Dano ${w.damage} · ${Math.round(60000 / w.fireIntervalMs)} tiros/min · pente ${w.magazine}</div></div>${action}</li>`;
-  }).join('');
-  $('armory-list').querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => { buy(b.dataset.buy); renderArmory(); }));
-  $('armory-list').querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => { equip(b.dataset.equip); renderArmory(); }));
-}
 
 // ---------------------------------------------------------------- ajustes
 function renderSettings() {
   document.querySelectorAll('[data-setting]').forEach((el) => {
     const k = el.dataset.setting;
     if (el.type === 'checkbox') el.checked = !!profile.settings[k];
-    else el.value = profile.settings[k];
+    else el.value = profile.settings[k] ?? 'auto';
   });
   $('fov-val').textContent = profile.settings.fov;
 }
 document.querySelectorAll('[data-setting]').forEach((el) => el.addEventListener('input', () => {
   const k = el.dataset.setting;
-  profile.settings[k] = el.type === 'checkbox' ? el.checked : Number(el.value);
+  profile.settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
   $('fov-val').textContent = profile.settings.fov;
   save();
 }));
@@ -442,4 +429,4 @@ else if (net.session) { show('home'); net.resume(); }
 else show('home');
 
 // Ganchos de diagnóstico (usados pelos testes automatizados e pelo console)
-window.__bh = { net, state, vision, match, profile };
+window.__bh = { net, state, vision, match, profile, quality, scanner, aim };

@@ -1,8 +1,8 @@
 // Service worker: cache do app (offline após a primeira visita). WebSocket não passa por aqui.
-const CACHE = 'bh-v2';
-const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg',
-  '/mediapipe/wasm/vision_wasm_internal.js', '/mediapipe/wasm/vision_wasm_internal.wasm',
-  '/models/pose_landmarker_lite.task'];
+const CACHE = 'bh-v3';
+const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'];
+// A IA (19 MB) entra no cache no primeiro uso: baixá-la aqui disputava rede e processador
+// com a primeira partida solo, que nem usa a IA.
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
